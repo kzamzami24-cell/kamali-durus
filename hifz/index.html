@@ -353,6 +353,8 @@ button{border-radius:14px}
 .rbtns svg{width:17px;height:17px;flex:none}.rbtns .rt{background:#fff;color:var(--ink)}
 .rch{cursor:pointer;list-style:none}.rch::-webkit-details-marker{display:none}.rch>div{flex:1}.rchev{width:28px;height:28px;border-radius:50%;background:var(--bg);flex:none;position:relative}.rchev::after{content:"";position:absolute;inset:0;margin:auto;width:8px;height:8px;border-left:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:translateY(-2px) rotate(-45deg);transition:transform .2s}.rcard[open] .rchev::after{transform:translateY(1px) rotate(135deg)}.rcard:not([open]) .rch{margin-bottom:0}
 .linkb{display:inline;min-height:0;padding:0 4px;border:0;background:none;color:var(--em);font-weight:700;text-decoration:underline;font-size:inherit}
+.pinf{display:flex;gap:6px;flex:1 1 100%;max-width:340px}.pinf input{min-width:0;flex:1;min-height:48px;border-radius:99px;border:0;background:#fff;color:#14201b;text-align:center;font-size:18px;font-weight:700}.pinf input::placeholder{color:#66756f;font-size:15px;font-weight:400;letter-spacing:0}.acct .pinf button{min-height:48px;background:#f3c96f;color:#3a2600;border:0;font-weight:700;font-size:16px}
+.pinsheet label{display:block;font-weight:600;margin-top:12px}.pinsheet input{margin-top:6px}.pinsheet .perr{color:var(--red);font-weight:600;min-height:1.6em;margin:8px 0}
 </style>
 </head>
 <body>
@@ -438,9 +440,9 @@ const setSync=t=>document.getElementById('sync').textContent=t;
 let LKEY='hifz-state',FBU=null;
 function save(){
   try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}
-  if(!docRef){setSync('محفوظ في هذا الجهاز فقط — سجّل الدخول بحساب Google ليُحفظ في حسابك');return}
+  if(!docRef){setSync('محفوظ في هذا الجهاز فقط — ادخل برقمك السري ليُحفظ في حسابك');return}
   clearTimeout(saveT);setSync('جارٍ الحفظ…');
-  saveT=setTimeout(async()=>{try{await docRef.set({json:JSON.stringify(S),at:Date.now(),name:(FBU&&FBU.displayName)||''});setSync('محفوظ في حسابك، يظهر على كل أجهزتك')}catch(e){setSync('تعذّر الحفظ في الحساب الآن؛ محفوظ في هذا الجهاز');console.warn('save',e)}},700);
+  saveT=setTimeout(async()=>{try{await docRef.set({json:JSON.stringify(S),at:Date.now(),name:myName()});setSync('محفوظ في حسابك، يظهر على كل أجهزتك')}catch(e){setSync('تعذّر الحفظ في الحساب الآن؛ محفوظ في هذا الجهاز');console.warn('save',e)}},700);
 }
 function loadLocal(k){try{const j=localStorage.getItem(k||LKEY);if(j)return JSON.parse(j)}catch(e){}return null}
 function loadScript(src){return new Promise((res,rej)=>{const x=document.createElement('script');x.src=src;x.onload=res;x.onerror=rej;document.head.appendChild(x)})}
@@ -465,14 +467,14 @@ async function maybeImport(){
   history.replaceState(null,'',location.pathname);
 }
 async function onAuth(u){
-  FBU=u;
+  FBU=u;if(!u)NEWNAME='';
   if(!u){docRef=null;LKEY='hifz-state';const l=loadLocal();S=l?migrate(l):seed();render();save();renderAcct();return maybeImport()}
   LKEY='hifz-state-'+u.uid;docRef=firebase.firestore().collection('hifz').doc(u.uid);renderAcct();
   try{
     const snap=await docRef.get();const d=snap.exists?snap.data():null;
     if(d&&d.json){S=migrate(JSON.parse(d.json));render();save()}
     else{const mine=loadLocal(),anon=loadLocal('hifz-state');S=mine?migrate(mine):(anon&&anon.mutun&&anon.mutun.length?migrate(anon):seed());render();save()}
-    toast('أهلًا '+((u.displayName||'').split(' ')[0]||'بك')+'، تقدّمك محفوظ في حسابك',true);await maybeImport();
+    toast('أهلًا '+(myName().split(' ')[0]||'بك')+'، تقدّمك محفوظ في حسابك',true);await maybeImport();
   }catch(e){console.warn('load',e);setSync('تعذّر الوصول إلى حسابك الآن؛ تعمل على نسخة هذا الجهاز');S=migrate(loadLocal()||seed());render()}
 }
 function signIn(){
@@ -480,10 +482,49 @@ function signIn(){
   const prov=new firebase.auth.GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
   firebase.auth().signInWithPopup(prov).catch(e=>{if(e&&e.code==='auth/popup-blocked')return firebase.auth().signInWithRedirect(prov);if(e&&e.code!=='auth/popup-closed-by-user')toast('تعذّر تسجيل الدخول: '+(e.code||''),true)});
 }
+/* الدخول برقم سري: الرقم وحده يحدد المشترك، ويُحوَّل إلى بيانات دخول Firebase. لا تُكتب هنا أي أرقام للمشتركين. */
+const PIN_DOM='@pin.kamali-durus.firebaseapp.com';let NEWNAME='',PINBUSY=false;
+const isPinMail=m=>String(m||'').endsWith(PIN_DOM);
+const myName=()=>(FBU&&FBU.displayName)||NEWNAME||'';
+const provs=()=>FBU?FBU.providerData.map(p=>p.providerId):[];
+const hasGoogle=()=>provs().includes('google.com'),hasPin=()=>provs().includes('password');
+const cleanPin=v=>String(v||'').replace(/[٠-٩]/g,c=>c.charCodeAt(0)-0x660).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-0x6f0).replace(/\s/g,'');
+const pinMail=p=>'p'+p+PIN_DOM,pinPass=p=>'hifz-pin-'+p;
+function pinErr(e){const c=(e&&e.code)||'';console.warn('pin',c);
+  if(/invalid-credential|invalid-login|user-not-found|wrong-password/.test(c))return 'لا يوجد مشترك بهذا الرقم';
+  if(/email-already-in-use|credential-already-in-use/.test(c))return 'هذا الرقم غير متاح، اختر رقمًا آخر';
+  if(/too-many/.test(c))return 'محاولات كثيرة، انتظر قليلًا ثم أعد المحاولة';
+  if(/operation-not-allowed/.test(c))return 'الدخول بالرقم السري لم يُفعَّل بعد، ادخل بحساب Google';
+  if(/network/.test(c))return 'تعذّر الاتصال، تحقق من الإنترنت';
+  return 'تعذّر إتمام العملية: '+c}
+const PINFIELD='<label>الرقم السري (٤ إلى ٨ أرقام)<input name="pin" type="text" inputmode="numeric" autocomplete="off" maxlength="8" required></label>';
+function pinNewSheet(){openSheet(`<h3>مشترك جديد</h3><p class="note">إن سبق لك الدخول بحساب Google فلا تنشئ حسابًا جديدًا: ادخل به، ثم اضغط «أنشئ رقمي السري» ليبقى إنجازك كما هو.</p><form data-pinnew class="pinsheet"><label>الاسم<input name="nm" maxlength="40" autocomplete="name" required></label>${PINFIELD}<p class="note">الرقم هو مفتاح حسابك وحده، فاحفظه ولا تختر رقمًا سهل التخمين.</p><p class="perr" role="alert"></p><div class="tools"><button class="pri">إنشاء ودخول</button><button type="button" data-close>إلغاء</button></div></form>`)}
+function pinSetSheet(){openSheet(`<h3>${hasPin()?'تغيير رقمي السري':'أنشئ رقمي السري'}</h3><p class="note">بعدها تدخل من أي جهاز بهذا الرقم وحده، على حسابك وإنجازك نفسه. ويبقى حساب Google لاستعادة الدخول إن نسيت الرقم.</p><form data-pinset class="pinsheet">${PINFIELD}<p class="perr" role="alert"></p><div class="tools"><button class="pri">حفظ الرقم</button><button type="button" data-close>إلغاء</button></div></form>`)}
+async function pinSubmit(f,fd){
+  const d=f.dataset,err=t=>{const el=f.querySelector('.perr');el?el.textContent=t:toast(t,true)};
+  const pin=cleanPin(fd.get('pin'));if(!/^\d{4,8}$/.test(pin))return err('اكتب رقمًا من ٤ إلى ٨ أرقام');
+  if(PINBUSY)return;PINBUSY=true;let dropped=false;const A=firebase.auth(),btn=f.querySelector('button');btn.disabled=true;
+  try{
+    if(d.pinlogin!==undefined)await A.signInWithEmailAndPassword(pinMail(pin),pinPass(pin));
+    else if(d.pinnew!==undefined){
+      const nm=String(fd.get('nm')||'').trim();if(!nm)return err('اكتب اسمك');NEWNAME=nm;
+      const r=await A.createUserWithEmailAndPassword(pinMail(pin),pinPass(pin));closeSheet();
+      await r.user.updateProfile({displayName:nm}).catch(e=>console.warn('name',e));renderAcct();save();
+    }else{
+      const u=A.currentUser,cred=firebase.auth.EmailAuthProvider.credential(pinMail(pin),pinPass(pin));
+      if(hasPin()){await u.unlink('password');dropped=true}
+      try{await u.linkWithCredential(cred)}catch(e){
+        if(!/requires-recent-login/.test(e.code||''))throw e;
+        await u.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());await u.linkWithCredential(cred)}
+      FBU=A.currentUser;closeSheet();renderAcct();toast('حُفظ رقمك السري، ادخل به من أي جهاز',true);
+    }
+  }catch(e){if(d.pinnew!==undefined)NEWNAME='';err(pinErr(e)+(dropped?'. أُلغي رقمك السابق، فاحفظ رقمًا جديدًا الآن':''));if(FBU)renderAcct()}
+  finally{PINBUSY=false;btn.disabled=false}
+}
 function renderAcct(){
   const el=document.getElementById('acct');if(!el)return;const lbl=document.querySelector('.hlabel');
-  if(FBU){const nm=FBU.displayName||FBU.email||'';el.innerHTML=`<span class="who2"><b>${esc((nm.split(' ')[0]||'؟').slice(0,1))}</b>${esc(nm)}</span><button data-signout>خروج</button>`;if(lbl)lbl.textContent='خزانة محفوظات '+(nm.split(' ')[0]||'')}
-  else{el.innerHTML=FBREADY?`<button class="gbtn" data-signin><svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>الدخول بحساب Google</button>`:'';if(lbl)lbl.textContent='خزانة المحفوظات'}
+  if(FBU){const nm=myName()||(isPinMail(FBU.email)?'':FBU.email)||'مشترك';el.innerHTML=`<span class="who2"><b>${esc((nm.split(' ')[0]||'؟').slice(0,1))}</b>${esc(nm)}</span>${hasGoogle()?`<button data-pinset>${hasPin()?'تغيير رقمي السري':'أنشئ رقمي السري'}</button>`:''}<button data-signout>خروج</button>`;if(lbl)lbl.textContent='خزانة محفوظات '+(nm.split(' ')[0]||'')}
+  else{el.innerHTML=FBREADY?`<form class="pinf" data-pinlogin><input name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" aria-label="الرقم السري" placeholder="رقمك السري"><button>دخول</button></form><button data-pinnew>مشترك جديد</button><button class="gbtn" data-signin><svg viewBox="0 0 48 48" width="18" height="18"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>الدخول بحساب Google</button>`:'';if(lbl)lbl.textContent='خزانة المحفوظات'}
 }
 /* الضبط والمواعيد */
 const R=p=>p.last==null?null:Math.pow(0.9,(T-p.last)/Math.max(1,p.interval));
@@ -1215,6 +1256,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.close!==undefined)return closeSheet();
   if(d.signin!==undefined)return signIn();
+  if(d.pinnew!==undefined)return pinNewSheet();
+  if(d.pinset!==undefined)return pinSetSheet();
   if(d.signout!==undefined){firebase.auth().signOut().then(()=>toast('خرجت من حسابك، وتقدّمك محفوظ فيه',true));return}
   if(d.trk!=null&&d.trk!==undefined&&b.dataset.trk!==undefined){TRK=+d.trk;const m=S.mutun.find(x=>x.id==OPEN);if(m){loadAudio(m).then(()=>{const a=document.getElementById('aud');if(a)a.play().catch(()=>{})})}return}
   if(d.loop!==undefined){const a=document.getElementById('aud');if(a){a.loop=!a.loop;b.classList.toggle('on',a.loop)}return}
@@ -1263,6 +1306,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,fd=new FormData(f),d=f.dataset;
+  if(d.pinlogin!==undefined||d.pinnew!==undefined||d.pinset!==undefined)return pinSubmit(f,fd);
   if(d.new){const m=S.mutun.find(x=>x.id==d.new),l=(fd.get('l')||'').trim();if(!l)return;m.portions.push(P(l,{added:T,last:T,interval:1,due:T+1,reps:1}));S.log[T]=(S.log[T]||0)+1;save();render();return toast('بارك الله في حفظك',true)}
   if(d.yt){const m=S.mutun.find(x=>x.id==d.yt),u=String(fd.get('u')||'').trim();if(u&&!/^https:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(u))return toast('الصق رابطًا من يوتيوب يبدأ بـ https',true);if(u)m.yt=u;else delete m.yt;save();loadAudio(m);return toast(u?'حُفظ الرابط':'حُذف الرابط',true)}
   if(f.id=='cycF'){const c=cycCalcVals(fd.get('mode'),fd.get('val'));if(!c||!CEDIT||!CEDIT.length)return toast('اختر متونًا وأدخل رقمًا صحيحًا',true);

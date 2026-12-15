@@ -188,7 +188,7 @@ function renderCloudBox() {
   const box = document.getElementById('cloudBox'); if (!box) return;
   if (!window.FIREBASE_CONFIG || !window.FIREBASE_CONFIG.apiKey) { box.innerHTML = ''; return; }
   if (CLOUD.user) {
-    box.innerHTML = `<div class="cloud-on">✓ متصل بحساب Google: <b>${esc(CLOUD.user.email || CLOUD.user.displayName || '')}</b><br><small>تقدّمك واسمك يتزامنان تلقائيًا بين كل أجهزتك.</small></div>
+    box.innerHTML = `<div class="cloud-on">✓ متصل بحسابك: <b>${esc(/@pin\./.test(CLOUD.user.email || '') ? (CLOUD.user.displayName || 'مشترك') : (CLOUD.user.email || CLOUD.user.displayName || ''))}</b><br><small>تقدّمك واسمك يتزامنان تلقائيًا بين كل أجهزتك.</small></div>
       <button type="button" class="btn ghost" id="gOut">تسجيل الخروج</button>`;
     box.querySelector('#gOut').onclick = googleSignOut;
   } else {
