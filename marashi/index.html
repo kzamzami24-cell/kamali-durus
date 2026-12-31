@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دروس الشيخ صالح المرعشي</title>
+<meta name="description" content="دروس الشيخ صالح بن مصلح المرعشي في التفسير والحديث والفقه والعقيدة، مرتبة في سلاسل وأبواب، مع متابعة إنجازك في كل درس.">
+<meta property="og:title" content="دروس الشيخ صالح المرعشي">
+<meta property="og:description" content="دروسه في التفسير والحديث والفقه والعقيدة، مرتبة في سلاسل وأبواب، مع متابعة إنجازك.">
+<meta name="theme-color" content="#1d2333">
+<meta name="apple-mobile-web-app-title" content="دروس المرعشي">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700&family=El+Messiri:wght@600&display=swap" rel="stylesheet">
+<script>try{var t=(JSON.parse(localStorage.getItem('marashi.v1')||'{}')||{}).theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="#/"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#c23a55" d="M24 6h9v26h-9z"/><path fill="#5f8fc7" d="M14 10h8v22h-8z"/><path fill="#f0cd8d" d="M5 8l7-2 3 25-7 1z"/><path fill="#a27a5c" d="M3 33h34v3H3z"/></svg><b>دروس المرعشي</b></a>
+  <div class="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3a7.5 7.5 0 015.9 12.1l4.7 4.7-1.4 1.4-4.7-4.7A7.5 7.5 0 1110.5 3zm0 2a5.5 5.5 0 100 11 5.5 5.5 0 000-11z"/></svg>
+    <input id="q" type="search" aria-label="ابحث في الدروس" placeholder="ابحث: كتاب النكاح، سورة النساء…" autocomplete="off"></div>
+  <a class="tb nav-new" href="#/new">الجديد<b id="newCount" hidden></b></a>
+  <button class="tb" id="profileBtn" aria-label="اسمك وحفظ التقدّم"><svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 100-9 4.5 4.5 0 000 9zm0 2c-4.4 0-8 2.2-8 5v2h16v-2c0-2.8-3.6-5-8-5z"/></svg><span id="pname"></span></button>
+  <button class="tb" id="themeBtn" aria-label="تبديل الوضع الليلي"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/></svg></button>
+</header>
+<main id="app" tabindex="-1"></main>
+
+<section id="playerDock" class="dock" aria-label="المشغّل" hidden>
+  <div class="dk-h">
+    <div class="dk-m" id="pMeta"><small id="pSeries"></small><b id="pTitle"></b></div>
+    <button class="tb" id="pMin" aria-label="تصغير المشغّل أو تكبيره"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button>
+    <button class="tb" id="pClose" aria-label="إغلاق المشغّل"><svg viewBox="0 0 24 24"><path d="M6.4 5L5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.600L19 6.4 17.6 5 12 10.600z"/></svg></button>
+  </div>
+  <div class="dk-v"><div id="ytPlayer"></div></div>
+  <div class="bar"><i id="pBar" style="width:0"></i></div>
+  <div class="dk-f"><button class="tb" id="pPrev">السابق</button><button class="tb" id="pDone">أتممته</button><button class="tb" id="pNext">التالي</button><a class="tb" id="pYT" href="https://www.youtube.com/" target="_blank" rel="noopener">يوتيوب</a></div>
+</section>
+
+<dialog id="dataDlg" aria-labelledby="dlgT">
+  <form id="nameForm" method="dialog">
+    <h3 id="dlgT">اسمك وتقدّمك</h3>
+    <label class="muted" for="nameInput">الاسم الظاهر</label>
+    <input id="nameInput" maxlength="40" autocomplete="nickname">
+    <div class="dlg"><button class="btn">حفظ الاسم</button></div>
+  </form>
+  <div id="cloudBox"></div>
+  <p>يُحفظ تقدّمك تلقائيًا في هذا المتصفّح. لنقله إلى جهاز آخر، صدّره هنا ثم استورده هناك.</p>
+  <div class="dlg"><button class="btn ghost" id="exportBtn">تصدير التقدّم</button>
+    <label class="btn ghost">استيراد ملف<input type="file" id="importFile" accept="application/json" hidden></label></div>
+  <details><summary>مسح التقدّم</summary><div class="dlg"><button class="btn danger" id="resetBtn">مسح كل التقدّم</button></div></details>
+  <div class="dlg"><button class="btn ghost" id="dlgClose">إغلاق</button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="firebase-config.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
