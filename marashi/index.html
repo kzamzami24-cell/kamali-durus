@@ -2,57 +2,24 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دروس الشيخ صالح المرعشي</title>
-<meta name="description" content="دروس الشيخ صالح بن مصلح المرعشي في التفسير والحديث والفقه والعقيدة، مرتبة في سلاسل وأبواب، مع متابعة إنجازك في كل درس.">
-<meta property="og:title" content="دروس الشيخ صالح المرعشي">
-<meta property="og:description" content="دروسه في التفسير والحديث والفقه والعقيدة، مرتبة في سلاسل وأبواب، مع متابعة إنجازك.">
-<meta name="theme-color" content="#142a52">
-<meta name="apple-mobile-web-app-title" content="دروس المرعشي">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
-<script>try{var t=(JSON.parse(localStorage.getItem('marashi.v1')||'{}')||{}).theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="canonical" href="https://saleh-almarashi.github.io/">
+<script>
+// انتقل الموقع: نحوّل الزائر ومعه تقدّمه المحفوظ في هذا المتصفّح (في جزء # الذي لا يُرسل إلى خادم)
+(function () {
+  var to = 'https://saleh-almarashi.github.io/', h = location.hash.slice(1), s = null;
+  try { s = JSON.parse(localStorage.getItem('marashi.v1') || 'null'); } catch (e) {}
+  if (s && s.p && Object.keys(s.p).length) {
+    var o = { p: s.p, name: s.name, nameAt: s.nameAt, last: s.last, lastAt: s.lastAt };
+    to += '#move=' + encodeURIComponent(JSON.stringify(o)) + (h ? '&' + encodeURIComponent(h) : '');
+  } else if (h) to += '#' + h;
+  location.replace(to);
+})();
+</script>
 </head>
-<body>
-<nav class="tabs" aria-label="التنقل">
-  <a class="brand" href="#/">دروس المرعشي</a>
-  <a data-tab="home" href="#/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 8v10h-6v-6H9v6H3V11z"/></svg><span>الرئيسية</span></a>
-  <a data-tab="new" href="#/new"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 110 18 9 9 0 010-18zm0 2a7 7 0 100 14 7 7 0 000-14zm-1 2h2v4.600l3.200 1.900-1 1.700L11 12.700z"/></svg><span>الجديد</span><b id="newCount" hidden></b></a>
-  <a data-tab="q" href="#/q/"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 3a7.500 7.500 0 015.900 12.100l4.700 4.700-1.400 1.400-4.700-4.700A7.500 7.500 0 1110.500 3zm0 2a5.500 5.500 0 100 11 5.500 5.500 0 000-11z"/></svg><span>بحث</span></a>
-  <a data-tab="me" href="#/me"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.500 4.500 0 100-9 4.500 4.500 0 000 9zm0 2c-4.400 0-8 2.200-8 5v2h16v-2c0-2.800-3.600-5-8-5z"/></svg><span>إنجازي</span></a>
-</nav>
-<div id="searchBar" class="wrap" hidden><form id="qForm" role="search"><label for="q"><h1>ابحث في الدروس</h1></label>
-  <input id="q" type="search" placeholder="كتاب النكاح، سورة النساء…" autocomplete="off" enterkeyhint="search"></form></div>
-<main id="app" class="wrap" tabindex="-1"></main>
-<section id="mePanel" class="wrap" hidden>
-  <div class="head"><h2>إعداداتي</h2></div>
-  <div class="panel">
-    <form id="nameForm"><label for="nameInput">اسمك</label><div class="inl"><input id="nameInput" maxlength="40" autocomplete="nickname"><button class="btn">حفظ</button></div></form>
-    <div id="cloudBox"></div>
-    <button class="btn ghost" id="themeBtn">تبديل الوضع الليلي</button>
-    <p>يُحفظ تقدّمك تلقائيًا في هذا المتصفّح. لنقله إلى جهاز آخر، صدّره هنا ثم استورده هناك.</p>
-    <div class="inl"><button class="btn ghost" id="exportBtn">تصدير التقدّم</button><label class="btn ghost">استيراد ملف<input type="file" id="importFile" accept="application/json" hidden></label></div>
-    <details><summary>مسح التقدّم</summary><button class="btn danger" id="resetBtn">مسح كل التقدّم</button></details>
-  </div>
-</section>
-
-<section id="playerDock" class="dock" aria-label="المشغّل" hidden>
-  <div class="dk-h">
-    <div class="dk-m" id="pMeta"><small id="pSeries"></small><b id="pTitle"></b></div>
-    <button class="pb" id="pMin" aria-label="تصغير المشغّل أو تكبيره"><svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg></button>
-    <button class="pb" id="pClose" aria-label="إغلاق المشغّل"><svg viewBox="0 0 24 24"><path d="M6.4 5L5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.600L19 6.4 17.6 5 12 10.600z"/></svg></button>
-  </div>
-  <div class="dk-v"><div id="ytPlayer"></div></div>
-  <div class="bar"><i id="pBar" style="width:0"></i></div>
-  <div class="dk-f"><button class="pb" id="pPrev">السابق</button><button class="pb" id="pDone">أتممته</button><button class="pb" id="pNext">التالي</button><a class="pb" id="pYT" href="https://www.youtube.com/" target="_blank" rel="noopener">يوتيوب</a></div>
-</section>
-
-<div id="toast" role="status" aria-live="polite"></div>
-<script src="firebase-config.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<body style="font:18px/1.8 system-ui;text-align:center;padding:60px 20px">
+<p>انتقل موقع دروس الشيخ صالح المرعشي إلى رابط جديد:</p>
+<p><a href="https://saleh-almarashi.github.io/">saleh-almarashi.github.io</a></p>
 </body>
 </html>
