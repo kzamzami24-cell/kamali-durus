@@ -225,45 +225,40 @@ const setsN = k => k === 1 ? 'سلسلة واحدة' : k === 2 ? 'سلسلتان
 const howMany = c => (c === 'dawra' || c === 'misc' || c === 'tafsir' ? setsN : booksN)(inCat(c).length);
 const meter = p => `<span class="bar"><i style="width:${p * 100}%"></i></span>`;
 
-/* الباب: ينفتح بقدر ما أتممت من دروسه، فيتّسع الضوء الداخل منه */
-function door(pct) {
-  const o = pct >= 1 ? 1 : .2 + .62 * Math.sqrt(pct);       // قدر الانفتاح
-  const R = 82, L = 24, T = 10, B = 112, x = R - (R - L) * (1 - o * .82), up = T - 9 * o, dn = B + 11 * o;
-  const at = (u, v) => { const px = R + (x - R) * u, t = T + (up - T) * u, b = B + (dn - B) * u; return `${px.toFixed(1)},${(t + (b - t) * v).toFixed(1)}`; };
-  const pane = (a, b) => `<polygon class="pn" points="${at(.2, a)} ${at(.8, a)} ${at(.8, b)} ${at(.2, b)}"/>`;
-  return `<svg class="door" viewBox="0 0 100 138" aria-hidden="true"><path class="fr" d="M${L - 6} ${B}V${T - 6}h${R - L + 12}V${B}z"/>
-    <path class="lt" d="M${L} ${T}h${R - L}v${B - T}h-${R - L}z"/><polygon class="ray" points="${L},${B} ${x.toFixed(1)},${B} ${(x - 8).toFixed(1)},138 ${L - 22},138"/>
-    <polygon class="lf" points="${at(0, 0)} ${at(1, 0)} ${at(1, 1)} ${at(0, 1)}"/>${pane(.08, .44)}${pane(.54, .92)}<circle class="kn" cx="${at(.88, .5).split(',')[0]}" cy="${at(.88, .5).split(',')[1]}" r="2.600"/></svg>`;
-}
+/* الصفحة الأولى: صفحة عنوان، ثم فهرس العلوم وتحت كل علم كتبه */
 function home() {
   const all = seriesStats({ videos: CAT.series.flatMap(s => s.videos) });
   const last = resumeTarget(), at = last && !last.next && S.p[last.v] ? S.p[last.v].t || 0 : 0;
-  const recent = recentList(), nNew = recent.filter(isNew).length;
+  const recent = recentList(), nNew = recent.filter(isNew).length, cats = liveCats();
   app.innerHTML = `
-  <section class="hero">
-    <h1><small>${S.name ? `أهلًا بك يا ${esc(S.name)} في دروس` : 'دروس'}</small> الشيخ صالح <span>بن مصلح المرعشي</span></h1>
-    <ul class="facts"><li><b>${n(all.count)}</b> درسًا</li><li><b>${n(CAT.series.length)}</b> سلسلة</li><li><b>${n(Math.round(all.total / 3600))}</b> ساعة</li></ul>
+  <section class="hero"><div class="frame">
+    <h1><small>${S.name ? `أهلًا بك يا ${esc(S.name)} في دروس` : 'دروس فضيلة الشيخ'}</small> صالح بن مصلح <span>المرعشي</span></h1>
+    <p class="facts">${lessonsN(all.count)} في ${setsN(CAT.series.length)}، نحو ${n(Math.round(all.total / 3600))} ساعة</p>
     <img src="assets/sheikh.webp" width="640" height="577" alt="الشيخ صالح بن مصلح المرعشي">
-    ${last ? `<button class="resume" data-play="${last.v}" data-s="${last.s.id}"><span class="go">${PLAY}</span><span class="tx">
+  </div></section>
+  ${last ? `<button class="cta resume" data-play="${last.v}" data-s="${last.s.id}"><span class="go">${PLAY}</span><span class="tx">
       <small>${last.next ? 'درسك التالي' : at > 5 ? `أكمل من ${fmtDur(at)}` : 'أكمل درسك'} في ${esc(last.s.title)}</small><b>${esc(CAT.videos[last.v].t)}</b>${meter(frac(last.v))}</span></button>` : ''}
-  </section>
-  <div class="head"><h2>من أي باب تبدأ؟</h2>${all.done ? '' : '<p>كلما أتممت درسًا انفتح بابه أكثر.</p>'}</div>
-  <div class="doors">${liveCats().map(c => {
-    const st = catStats(c.id), nw = inCat(c.id).flatMap(s => s.videos).filter(isNew).length;
-    return `<a class="gate" data-c="${c.id}" href="#/c/${c.id}">${door(st.pct)}${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}<b>${esc(c.title)}</b>
-      <small>${howMany(c.id)}، ${lessonsN(st.count)}</small>${st.started ? `<small class="did">أتممت ${n(st.done)}، ${pctTxt(st.pct)}</small>` : ''}</a>`;
-  }).join('')}</div>
+  <nav class="jump" aria-label="العلوم">${cats.map((c, i) => `<button data-g="${i}">${esc(c.title.split(' ')[0])}</button>`).join('')}</nav>
+  ${cats.map((c, i) => { const st = catStats(c.id); return `<section class="grp" id="g${i}"><h2 class="orn"><a href="#/c/${c.id}">${esc(c.title)}</a></h2>
+    <p class="cnt">${howMany(c.id)}، ${lessonsN(st.count)}${st.started ? `، أتممت ${n(st.done)}` : ''}</p>
+    <ul class="toc box">${inCat(c.id).map(tocRow).join('')}</ul></section>`; }).join('')}
   ${week()}
-  ${recent.length ? `<div class="head"><h2>أحدث الدروس</h2><a href="#/new">${nNew ? `${n(nNew)} جديد منذ زيارتك` : 'عرض الكل'}</a></div>
+  ${recent.length ? `<h2 class="orn">أحدث الدروس</h2><p class="cnt"><a href="#/new">${nNew ? `${n(nNew)} جديد منذ زيارتك` : 'عرض الكل'}</a></p>
     <ol class="list box">${recent.slice(0, 4).map(v => row(v, SERIES_OF[v], true)).join('')}</ol>` : ''}
   <p class="src">يُراجع الموقع قناة الشيخ كل ست ساعات. آخر تحديث: ${updatedTxt()}.</p>`;
+  jumps(); spy();
 }
+function tocRow(s) {
+  const st = seriesStats(s), nw = s.videos.filter(isNew).length;
+  return `<li><a href="#/s/${s.id}"><span class="tx"><b>${esc(s.title)}</b>${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}</span><small>${st.pct >= 1 ? 'أتممته' : st.started ? `${n(st.done)} من ${n(st.count)}` : lessonsN(st.count)}</small>${GO}${st.started ? meter(st.pct) : ''}</a></li>`;
+}
+const jumps = () => app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => $('#g' + b.dataset.g).scrollIntoView({ behavior: 'instant' }));
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 function week() {
   const l = (CAT.schedule || []).filter(x => BY_ID[x.s]);
   if (!l.length) return '';
   const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Riyadh' })).getDay();
-  return `<div class="head"><h2>دروس الأسبوع</h2><p>مباشرة عبر زوم</p></div>
+  return `<h2 class="orn">دروس الأسبوع</h2><p class="cnt">مباشرة عبر زوم</p>
     <ul class="week">${l.map(x => `<li data-c="${BY_ID[x.s].cat}" class="${x.day === today ? 'on' : ''}"><a href="#/s/${x.s}"><span class="day">${DAYS[x.day]}</span><span class="tx"><b>${esc(BY_ID[x.s].title)}</b><small>${esc(x.time)}${x.day === today ? '، اليوم' : ''}</small></span>${GO}</a></li>`).join('')}</ul>`;
 }
 
@@ -284,10 +279,10 @@ function catPage(id) {
   const c = liveCats().find(x => x.id === id);
   if (!c) { app.innerHTML = `<div class="empty">لم أجد هذا القسم. <a href="#/">العودة إلى الرئيسية</a></div>`; return; }
   const st = catStats(id);
-  app.innerHTML = `<section class="top" data-c="${id}"><a class="back" href="#/">${GO}الأبواب</a><div class="tx"><h1>${esc(c.title)}</h1>
-      <p>${howMany(id)}، ${lessonsN(st.count)}، ${fmtHours(st.total)}</p>${st.started ? `<p>أتممت ${n(st.done)}، ${pctTxt(st.pct)}</p>` : ''}</div>${door(st.pct)}</section>
+  app.innerHTML = `<section class="top" data-c="${id}"><a class="back" href="#/">${GO}الفهرس</a><div class="tx"><h1>${esc(c.title)}</h1>
+      <p>${howMany(id)}، ${lessonsN(st.count)}، ${fmtHours(st.total)}</p>${st.started ? `<p>أتممت ${n(st.done)}، ${pctTxt(st.pct)}</p>` : ''}</div></section>
     <div class="books">${inCat(id).map(book).join('')}</div>
-    <div class="head"><h2>أبواب أخرى</h2></div><div class="more">${liveCats().filter(x => x.id !== id).map(x => `<a data-c="${x.id}" href="#/c/${x.id}">${esc(x.title)}</a>`).join('')}</div>`;
+    <div class="head"><h2>علوم أخرى</h2></div><div class="more">${liveCats().filter(x => x.id !== id).map(x => `<a data-c="${x.id}" href="#/c/${x.id}">${esc(x.title)}</a>`).join('')}</div>`;
 }
 
 /* ---------------- صفحة الكتاب ---------------- */
@@ -304,7 +299,7 @@ function chapter(s, x, k) {
       <button class="tick" data-complete="${s.id}" data-k="${k}" aria-pressed="${q.pct >= 1}" aria-label="${q.pct >= 1 ? 'إلغاء إتمام' : 'أتممت كل دروس'} ${esc(x.t || s.title)}"><span>${OK}</span></button></header>
     ${rows ? `<ol class="list">${x.v.map(v => row(v, s)).join('')}</ol>` : `<div class="tiles ${long ? 'long' : ''}">${x.v.map(v => tile(v, s)).join('')}</div>`}</section>`;
 }
-function seriesPage(id, at) {
+function seriesPage(id) {
   const s = BY_ID[id];
   if (!s) { app.innerHTML = `<div class="empty">لم أجد هذه السلسلة. <a href="#/">العودة إلى الرئيسية</a></div>`; return; }
   const st = seriesStats(s), here = S.last && S.last.s === id && frac(S.last.v) < 1 ? S.last.v : null;
@@ -318,14 +313,12 @@ function seriesPage(id, at) {
   ${d.length > 1 ? `<nav class="jump" aria-label="أقسام الكتاب">${d.map((x, i) => { const q = seriesStats({ videos: x.v }); return `<button data-g="${i}" class="${q.pct >= 1 ? 'full' : ''}">${esc(x.t.replace(/^(الجامع: |سورة )/, ''))}</button>`; }).join('')}</nav>` : ''}
   <div class="markbar">${tiles ? `<button class="sw" id="markBtn" aria-pressed="${MARK === id}"><i></i>علّم ما سمعته سابقًا</button>` : ''}<button class="link" data-complete="${s.id}">${st.pct >= 1 ? 'إلغاء إتمام الكتاب' : 'أتممته كله'}</button></div>
   <p class="hint" ${MARK === id ? '' : 'hidden'}>المس الدروس التي سمعتها لتعليمها، ثم أغلق هذا الخيار لتعود إلى التشغيل.</p>
-  ${d.map((x, i) => `<section class="grp" id="g${i}">${big ? `<h2>${esc(x.t)} <small>${lessonsN(x.v.length)}</small></h2>` : ''}<div class="chaps ${s.secs.length === 1 ? 'one' : ''}">${x.k.map(k => chapter(s, s.secs[k], k)).join('')}</div></section>`).join('')}
+  ${d.map((x, i) => `<section class="grp" id="g${i}">${big ? `<h2 class="orn">${esc(x.t)}</h2><p class="cnt">${lessonsN(x.v.length)}</p>` : ''}<div class="chaps ${s.secs.length === 1 ? 'one' : ''}">${x.k.map(k => chapter(s, s.secs[k], k)).join('')}</div></section>`).join('')}
   <p class="src">${s.note ? esc(s.note) + '.<br>' : ''}المصدر: ${s.official ? `<a href="https://www.youtube.com/channel/${CAT.channel}" target="_blank" rel="noopener">قناة درر دروس الشيخ صالح المرعشي</a>` : ''}${s.official && srcs.length ? '، ' : ''}${srcs.map(esc).join('، ')}</p></div>`;
   app.classList.toggle('marking', MARK === id);
   const mb = $('#markBtn');
   if (mb) mb.onclick = () => { MARK = MARK ? null : id; mb.setAttribute('aria-pressed', !!MARK); $('.hint').hidden = !MARK; app.classList.toggle('marking', !!MARK); };
-  app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => $('#g' + b.dataset.g).scrollIntoView({ behavior: 'instant' }));
-  markPlaying(); spy();
-  return at;
+  jumps(); markPlaying(); spy();
 }
 /* يبرز القسم الذي أمامك في شريط الأقسام */
 function spy() {
@@ -597,7 +590,7 @@ $('#resetBtn').onclick = () => {
   S.last = null; S.lastAt = now; save(true); refresh();
 };
 /* ---------------- التشغيل ---------------- */
-const APP_V = '4';
+const APP_V = '5';
 async function checkVersion() {
   try {
     const v = (await (await fetch('version.txt', { cache: 'no-store' })).text()).trim();
