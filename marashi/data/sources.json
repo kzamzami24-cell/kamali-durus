@@ -1,6 +1,13 @@
 {
  "official": "UCIkD3zaP9gdW8Me2sMH-z3Q",
  "official_name": "درر دروس الشيخ صالح المرعشي",
+ "schedule": [
+  {"day": 6, "time": "بعد العشاء", "s": "bukhari"},
+  {"day": 0, "time": "بعد المغرب", "s": "sura4"},
+  {"day": 0, "time": "بعد العشاء", "s": "tashil"},
+  {"day": 1, "time": "بعد العشاء", "s": "bukhari"},
+  {"day": 2, "time": "بعد العشاء", "s": "tashil"}
+ ],
  "playlists": {
   "PL57pTpJnA2Q6j5aGbTCRF7ud3WWizFn2D": {"series": "mayyit", "channel": "منصة زادي", "must": "المرعشي"},
   "PL57pTpJnA2Q4ISIq9yJHz6dG0B1u0m6Hd": {"series": "rihlat", "channel": "منصة زادي", "must": "المرعشي"},

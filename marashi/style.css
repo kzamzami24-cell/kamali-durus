@@ -91,6 +91,14 @@ main:focus{outline:none}
 :root[data-theme="dark"] .chip[aria-pressed=true]{background:var(--ink);color:#13161e}
 select{height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;font-size:14px}
 
+/* الجدول الأسبوعي */
+.week{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.week a{display:block;height:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-decoration:none}
+.week a:hover{background:var(--soft)}
+.week small{display:block;color:var(--muted);font-size:14px}
+.week b{font-size:16px;line-height:1.5}
+.week .on a{background:var(--c);border-color:var(--c);color:#fff}.week .on small{color:rgba(255,255,255,.88)}
+
 /* الرفوف والمجلدات */
 .shelf{margin-top:26px}
 .shelf h3{font-size:19px;color:var(--ink-2)}

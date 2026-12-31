@@ -255,6 +255,7 @@ function home() {
   ${active.length ? `<div class="head"><h2>ما بدأته</h2></div><div class="row">${active.slice(0, 6).map(book).join('')}</div>` : ''}
   ${recent.length ? `<div class="head"><h2>أحدث الدروس</h2><a href="#/new">${nNew ? `${n(nNew)} جديد منذ زيارتك` : 'عرض الكل'}</a></div>
     <ol class="list box">${recent.slice(0, 4).map(v => row(v, SERIES_OF[v])).join('')}</ol>` : ''}
+  ${week()}
   <div class="head" id="browse"><h2>كل السلاسل</h2><span class="muted">آخر تحديث: ${updatedTxt()}</span></div>
   <div class="tools"><div class="chips" role="group" aria-label="التصنيفات">
     ${[{ id: 'all', title: 'الكل' }, ...CAT.categories.filter(c => cats[c.id])].map(c => `<button class="chip" data-cat="${c.id}" aria-pressed="${filterCat === c.id}">${esc(c.title)}</button>`).join('')}</div>
@@ -265,6 +266,14 @@ function home() {
     filterCat = b.dataset.cat; app.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', x === b)); shelves();
   });
   shelves();
+}
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+function week() {
+  const l = (CAT.schedule || []).filter(x => BY_ID[x.s]);
+  if (!l.length) return '';
+  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Riyadh' })).getDay();
+  return `<div class="head"><h2>الدروس الأسبوعية</h2><span class="muted">مباشرة عبر زوم</span></div>
+    <ul class="week">${l.map(x => `<li class="${x.day === today ? 'on' : ''}" style="--c:var(--c-${BY_ID[x.s].cat})"><a href="#/s/${x.s}"><small>${DAYS[x.day]} ${esc(x.time)}${x.day === today ? ' · اليوم' : ''}</small><b>${esc(BY_ID[x.s].title)}</b></a></li>`).join('')}</ul>`;
 }
 function shelves() {
   const list = CAT.series.filter(s => filterCat === 'all' || s.cat === filterCat);
@@ -556,7 +565,7 @@ $('#resetBtn').onclick = () => {
   S.last = null; S.lastAt = now; save(true); dlg.close(); refresh();
 };
 /* ---------------- التشغيل ---------------- */
-const APP_V = '1';
+const APP_V = '2';
 async function checkVersion() {
   try {
     const v = (await (await fetch('version.txt', { cache: 'no-store' })).text()).trim();

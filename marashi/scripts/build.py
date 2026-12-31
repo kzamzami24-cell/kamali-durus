@@ -251,7 +251,7 @@ def main():
     rank = {k: i for i, (k, _) in enumerate(CATS)}
     out.sort(key=lambda s: (rank[s['cat']], s['id'] == 'new', -len(s['videos'])))
     cat = {'updated': raw['fetched'], 'channel': src['official'], 'categories': [{'id': k, 'title': t} for k, t in CATS],
-           'series': out, 'videos': V, 'latest': latest}
+           'schedule': src.get('schedule', []), 'series': out, 'videos': V, 'latest': latest}
     json.dump(cat, open(os.path.join(ROOT, 'catalog.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(f'سلاسل {len(out)}، دروس {len(V)}، ساعات {sum(x["d"] for x in V.values()) / 3600:.0f}، غير مصنّف {sum(r["s"] == "new" for r in rows)}')
 
