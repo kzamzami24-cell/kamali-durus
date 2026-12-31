@@ -546,7 +546,8 @@ $('#exportBtn').onclick = () => {
 $('#importFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   try {
-    const j = JSON.parse(await f.text()); const p = j.progress || j.p;
+    const j = JSON.parse(await f.text()); if (j.app !== 'marashi') { toast('هذا الملف ليس من موقع دروس المرعشي'); e.target.value = ''; return; }
+    const p = j.progress || j.p;
     if (!p || typeof p !== 'object') throw 0;
     let c = 0;
     for (const [v, x] of Object.entries(p)) {
@@ -565,7 +566,7 @@ $('#resetBtn').onclick = () => {
   S.last = null; S.lastAt = now; save(true); dlg.close(); refresh();
 };
 /* ---------------- التشغيل ---------------- */
-const APP_V = '2';
+const APP_V = '3';
 async function checkVersion() {
   try {
     const v = (await (await fetch('version.txt', { cache: 'no-store' })).text()).trim();
