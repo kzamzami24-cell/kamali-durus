@@ -39,14 +39,13 @@ function fmtDur(s) {
 }
 function fmtHours(s) {
   const h = s / 3600;
-  if (h >= 1) return `${n(Math.round(h * 10) / 10)} ساعة`;
+  if (h >= .95) { const r = Math.round(h); return r === 1 ? 'ساعة' : r === 2 ? 'ساعتان' : `${n(r)} ${r <= 10 ? 'ساعات' : 'ساعة'}`; }
   return `${n(Math.max(1, Math.round(s / 60)))} دقيقة`;
 }
 function normAr(t) {
   return String(t || '').replace(/[ؐ-ًؚ-ٰٟـ]/g, '')
     .replace(/[إأآا]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase();
 }
-const cleanTitle = t => t || '';
 function dur(v) { return (S.p[v] && S.p[v].d) || (CAT.videos[v] && CAT.videos[v].d) || 0; }
 function frac(v) {
   const p = S.p[v]; if (!p) return 0;
@@ -193,12 +192,10 @@ function renderCloudBox() {
   }
 }
 /* ---------------- الاسم والسمة ---------------- */
-function renderProfile() { $('#pname').textContent = (S.name || '').trim(); renderCloudBox(); }
-const dlg = $('#dataDlg');
-$('#profileBtn').onclick = () => { $('#nameInput').value = S.name || ''; dlg.showModal(); };
-$('#dlgClose').onclick = () => dlg.close();
-$('#nameForm').addEventListener('submit', () => {
-  S.name = $('#nameInput').value.trim().slice(0, 40); S.nameAt = Date.now(); save(true); renderProfile(); refresh();
+function renderProfile() { $('#nameInput').value = S.name || ''; renderCloudBox(); }
+$('#nameForm').addEventListener('submit', e => {
+  e.preventDefault();
+  S.name = $('#nameInput').value.trim().slice(0, 40); S.nameAt = Date.now(); save(true); $('#nameInput').blur(); refresh();
   toast(S.name ? `حيّاك الله يا ${S.name}` : 'حُذف الاسم');
 });
 renderProfile();
@@ -208,9 +205,8 @@ $('#themeBtn').onclick = () => {
 };
 
 /* ---------------- الصفحة الرئيسية ---------------- */
-let filterCat = 'all', sortBy = 'default';
-const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
-const lastActivity = s => s.videos.reduce((m, v) => Math.max(m, (S.p[v] && S.p[v].at) || 0), 0);
+const ico = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const PLAY = ico('M7 4v16l13-8z'), GO = ico('M15.500 5.500L9 12l6.500 6.500-1.500 1.500L6 12l8-8z'), OK = ico('M9 16.200l-3.500-3.500L4 14.200l5 5 11-11-1.500-1.400z');
 function updatedTxt() {
   try { return new Date(CAT.updated).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return ''; }
 }
@@ -221,135 +217,152 @@ function resumeTarget() {
   const nx = s.videos.slice(s.videos.indexOf(S.last.v) + 1).find(v => frac(v) < 1);
   return nx ? { v: nx, s, next: true } : null;
 }
+const inCat = c => CAT.series.filter(s => s.cat === c);
+const liveCats = () => CAT.categories.filter(c => inCat(c.id).length);
+const catStats = c => seriesStats({ videos: inCat(c).flatMap(s => s.videos) });
+const booksN = k => k === 1 ? 'كتاب واحد' : k === 2 ? 'كتابان' : `${n(k)} ${k <= 10 ? 'كتب' : 'كتابًا'}`;
+const setsN = k => k === 1 ? 'سلسلة واحدة' : k === 2 ? 'سلسلتان' : `${n(k)} ${k <= 10 ? 'سلاسل' : 'سلسلة'}`;
+const howMany = c => (c === 'dawra' || c === 'misc' || c === 'tafsir' ? setsN : booksN)(inCat(c).length);
+const meter = p => `<span class="bar"><i style="width:${p * 100}%"></i></span>`;
+
+/* الباب: ينفتح بقدر ما أتممت من دروسه، فيتّسع الضوء الداخل منه */
+function door(pct) {
+  const o = pct >= 1 ? 1 : .2 + .62 * Math.sqrt(pct);       // قدر الانفتاح
+  const R = 82, L = 24, T = 10, B = 112, x = R - (R - L) * (1 - o * .82), up = T - 9 * o, dn = B + 11 * o;
+  const at = (u, v) => { const px = R + (x - R) * u, t = T + (up - T) * u, b = B + (dn - B) * u; return `${px.toFixed(1)},${(t + (b - t) * v).toFixed(1)}`; };
+  const pane = (a, b) => `<polygon class="pn" points="${at(.2, a)} ${at(.8, a)} ${at(.8, b)} ${at(.2, b)}"/>`;
+  return `<svg class="door" viewBox="0 0 100 138" aria-hidden="true"><path class="fr" d="M${L - 6} ${B}V${T - 6}h${R - L + 12}V${B}z"/>
+    <path class="lt" d="M${L} ${T}h${R - L}v${B - T}h-${R - L}z"/><polygon class="ray" points="${L},${B} ${x.toFixed(1)},${B} ${(x - 8).toFixed(1)},138 ${L - 22},138"/>
+    <polygon class="lf" points="${at(0, 0)} ${at(1, 0)} ${at(1, 1)} ${at(0, 1)}"/>${pane(.08, .44)}${pane(.54, .92)}<circle class="kn" cx="${at(.88, .5).split(',')[0]}" cy="${at(.88, .5).split(',')[1]}" r="2.600"/></svg>`;
+}
 function home() {
-  let secs = 0, heard = 0, done = 0, total = 0;
-  const cats = {};
-  for (const s of CAT.series) {
-    const st = seriesStats(s), c = cats[s.cat] || (cats[s.cat] = { n: 0, done: 0, sum: 0 });
-    secs += st.total; heard += st.watched; done += st.done; total += st.count;
-    c.n += st.count; c.done += st.done; c.sum += st.pct * st.count;
-  }
+  const all = seriesStats({ videos: CAT.series.flatMap(s => s.videos) });
   const last = resumeTarget(), at = last && !last.next && S.p[last.v] ? S.p[last.v].t || 0 : 0;
-  const active = CAT.series.filter(s => { const p = seriesStats(s); return p.started && p.pct < 1; }).sort((a, b) => lastActivity(b) - lastActivity(a));
   const recent = recentList(), nNew = recent.filter(isNew).length;
   app.innerHTML = `
   <section class="hero">
-    <div class="hero-in">
-      <div class="hero-tx">
-        <h1>الشيخ صالح بن مصلح المرعشي</h1>
-        <p>${S.name ? `أهلًا بك يا ${esc(S.name)}. ` : ''}دروسه في التفسير والحديث والفقه والعقيدة، مرتبةً على الكتب والأبواب، ويُحفظ لك موضع توقّفك في كل درس.</p>
-        <ul class="facts"><li><b>${n(CAT.series.length)}</b> سلسلة</li><li><b>${n(total)}</b> درس ومقطع</li><li><b>${n(Math.round(secs / 3600))}</b> ساعة</li></ul>
-        ${last ? `<button class="resume" data-play="${last.v}" data-s="${last.s.id}"><span class="go">${PLAY}</span><span>
-          <small>${last.next ? 'الدرس التالي' : at > 5 ? `أكمل من ${fmtDur(at)}` : 'أكمل'} · ${esc(last.s.title)}</small><b>${esc(CAT.videos[last.v].t)}</b>
-          <span class="bar"><i style="width:${frac(last.v) * 100}%"></i></span></span></button>` : `<a class="btn" href="#browse">تصفّح السلاسل</a>`}
-      </div>
-      <figure class="portrait"><img src="assets/sheikh.jpg" alt="الشيخ صالح بن مصلح المرعشي"></figure>
-    </div>
-    <div class="plank"></div>
+    <h1><small>${S.name ? `أهلًا بك يا ${esc(S.name)} في دروس` : 'دروس'}</small> الشيخ صالح <span>بن مصلح المرعشي</span></h1>
+    <ul class="facts"><li><b>${n(all.count)}</b> درسًا</li><li><b>${n(CAT.series.length)}</b> سلسلة</li><li><b>${n(Math.round(all.total / 3600))}</b> ساعة</li></ul>
+    <img src="assets/sheikh.webp" width="640" height="577" alt="الشيخ صالح بن مصلح المرعشي">
+    ${last ? `<button class="resume" data-play="${last.v}" data-s="${last.s.id}"><span class="go">${PLAY}</span><span class="tx">
+      <small>${last.next ? 'درسك التالي' : at > 5 ? `أكمل من ${fmtDur(at)}` : 'أكمل درسك'} في ${esc(last.s.title)}</small><b>${esc(CAT.videos[last.v].t)}</b>${meter(frac(last.v))}</span></button>` : ''}
   </section>
-  <section class="board" aria-label="إنجازك">
-    ${dial(total ? done / total : 0, 'من كل الدروس')}
-    <ul class="cats">${CAT.categories.filter(c => cats[c.id]).map(c => { const x = cats[c.id]; return `<li style="--c:var(--c-${c.id})"><span><b>${esc(c.title)}</b><small class="muted">${n(x.done)} من ${n(x.n)}</small></span><div class="bar"><i style="width:${x.sum / x.n * 100}%"></i></div></li>`; }).join('')}</ul>
-    <p>${heard > 30 ? `أتممت ${done === 1 ? "درسًا واحدًا" : done === 2 ? "درسين" : lessonsN(done)}، واستمعت إلى ${fmtHours(heard)}.` : 'لم تبدأ بعد. شغّل أي درس وسيُسجَّل تقدّمك هنا تلقائيًا.'}</p>
-  </section>
-  ${active.length ? `<div class="head"><h2>ما بدأته</h2></div><div class="row">${active.slice(0, 6).map(book).join('')}</div>` : ''}
-  ${recent.length ? `<div class="head"><h2>أحدث الدروس</h2><a href="#/new">${nNew ? `${n(nNew)} جديد منذ زيارتك` : 'عرض الكل'}</a></div>
-    <ol class="list box">${recent.slice(0, 4).map(v => row(v, SERIES_OF[v])).join('')}</ol>` : ''}
+  <div class="head"><h2>من أي باب تبدأ؟</h2>${all.done ? '' : '<p>كلما أتممت درسًا انفتح بابه أكثر.</p>'}</div>
+  <div class="doors">${liveCats().map(c => {
+    const st = catStats(c.id), nw = inCat(c.id).flatMap(s => s.videos).filter(isNew).length;
+    return `<a class="gate" data-c="${c.id}" href="#/c/${c.id}">${door(st.pct)}${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}<b>${esc(c.title)}</b>
+      <small>${howMany(c.id)}، ${lessonsN(st.count)}</small>${st.started ? `<small class="did">أتممت ${n(st.done)}، ${pctTxt(st.pct)}</small>` : ''}</a>`;
+  }).join('')}</div>
   ${week()}
-  <div class="head" id="browse"><h2>كل السلاسل</h2><span class="muted">آخر تحديث: ${updatedTxt()}</span></div>
-  <div class="tools"><div class="chips" role="group" aria-label="التصنيفات">
-    ${[{ id: 'all', title: 'الكل' }, ...CAT.categories.filter(c => cats[c.id])].map(c => `<button class="chip" data-cat="${c.id}" aria-pressed="${filterCat === c.id}">${esc(c.title)}</button>`).join('')}</div>
-    <select id="sortSel" aria-label="ترتيب السلاسل"><option value="default">حسب الفنّ</option><option value="progress">الأكثر إنجازًا</option><option value="size">الأكثر دروسًا</option><option value="short">الأقصر مدة</option></select></div>
-  <div id="shelves"></div>`;
-  $('#sortSel').value = sortBy; $('#sortSel').onchange = e => { sortBy = e.target.value; shelves(); };
-  app.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
-    filterCat = b.dataset.cat; app.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', x === b)); shelves();
-  });
-  shelves();
+  ${recent.length ? `<div class="head"><h2>أحدث الدروس</h2><a href="#/new">${nNew ? `${n(nNew)} جديد منذ زيارتك` : 'عرض الكل'}</a></div>
+    <ol class="list box">${recent.slice(0, 4).map(v => row(v, SERIES_OF[v], true)).join('')}</ol>` : ''}
+  <p class="src">يُراجع الموقع قناة الشيخ كل ست ساعات. آخر تحديث: ${updatedTxt()}.</p>`;
 }
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 function week() {
   const l = (CAT.schedule || []).filter(x => BY_ID[x.s]);
   if (!l.length) return '';
   const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Riyadh' })).getDay();
-  return `<div class="head"><h2>الدروس الأسبوعية</h2><span class="muted">مباشرة عبر زوم</span></div>
-    <ul class="week">${l.map(x => `<li class="${x.day === today ? 'on' : ''}" style="--c:var(--c-${BY_ID[x.s].cat})"><a href="#/s/${x.s}"><small>${DAYS[x.day]} ${esc(x.time)}${x.day === today ? ' · اليوم' : ''}</small><b>${esc(BY_ID[x.s].title)}</b></a></li>`).join('')}</ul>`;
-}
-function shelves() {
-  const list = CAT.series.filter(s => filterCat === 'all' || s.cat === filterCat);
-  if (sortBy === 'default') {
-    $('#shelves').innerHTML = CAT.categories.map(c => {
-      const g = list.filter(s => s.cat === c.id);
-      return g.length ? `<section class="shelf"><h3>${esc(c.title)}</h3><div class="row">${g.map(book).join('')}</div></section>` : '';
-    }).join('');
-    return;
-  }
-  const st = new Map(list.map(s => [s, seriesStats(s)]));
-  const by = { progress: (a, b) => st.get(b).pct - st.get(a).pct, size: (a, b) => b.videos.length - a.videos.length, short: (a, b) => st.get(a).total - st.get(b).total }[sortBy];
-  $('#shelves').innerHTML = `<div class="row">${list.sort(by).map(book).join('')}</div>`;
-}
-function book(s) {
-  const st = seriesStats(s), nw = s.videos.filter(isNew).length;
-  return `<div class="vol" style="--c:var(--c-${s.cat})"><a class="bk" href="#/s/${encodeURIComponent(s.id)}">
-    ${nw ? `<span class="tag">${n(nw)} جديد</span>` : ''}<span class="bk-t">${esc(s.title)}</span>
-    <small class="note">${lessonsN(st.count)}${st.total ? ' · ' + fmtHours(st.total) : ''}</small>
-    <div class="ft"><span><small>${st.pct >= 1 ? 'مكتملة' : st.started ? `أتممت ${n(st.done)}` : 'لم تبدأ'}</small>${st.started ? `<small>${pctTxt(st.pct)}</small>` : ''}</span><div class="bar"><i style="width:${st.pct * 100}%"></i></div></div>
-  </a><div class="plank"></div></div>`;
+  return `<div class="head"><h2>دروس الأسبوع</h2><p>مباشرة عبر زوم</p></div>
+    <ul class="week">${l.map(x => `<li data-c="${BY_ID[x.s].cat}" class="${x.day === today ? 'on' : ''}"><a href="#/s/${x.s}"><span class="day">${DAYS[x.day]}</span><span class="tx"><b>${esc(BY_ID[x.s].title)}</b><small>${esc(x.time)}${x.day === today ? '، اليوم' : ''}</small></span>${GO}</a></li>`).join('')}</ul>`;
 }
 
-/* ---------------- صفحة السلسلة ---------------- */
-let OPEN = { id: null, set: new Set() };   // الأبواب المفتوحة، كي لا تنطوي عند تحديث الصفحة
-function seriesPage(id) {
+/* ---------------- صفحة العلم ---------------- */
+const divs = s => {            // أقسام الكتاب الظاهرة: الأقسام الكبيرة إن وُجدت، وإلا فأبوابه
+  const out = [];
+  s.secs.forEach((x, k) => { const t = x.g || x.t, l = out[out.length - 1]; if (l && x.g && l.t === t) { l.v.push(...x.v); l.k.push(k); } else out.push({ t, v: [...x.v], k: [k] }); });
+  return out;
+};
+function book(s) {
+  const st = seriesStats(s), nw = s.videos.filter(isNew).length, d = divs(s), top = d.length > 7 ? 5 : 7;
+  const sub = d.length > 1 ? d.slice(0, top).map((x, i) => `<a href="#/s/${s.id}/${i}">${esc(x.t)}</a>`).join('') + (d.length > top ? `<a href="#/s/${s.id}">و${n(d.length - top)} غيرها</a>` : '') : '';
+  return `<article class="bk" data-c="${s.cat}"><a class="bk-a" href="#/s/${s.id}"><span class="tx">${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}<b>${esc(s.title)}</b>
+    <small>${lessonsN(st.count)}، ${fmtHours(st.total)}${st.started ? `<span class="did">${st.pct >= 1 ? 'أتممته' : `أتممت ${n(st.done)}`}</span>` : ''}</small></span>${GO}</a>
+    ${s.note ? `<p>${esc(s.note)}</p>` : ''}${sub ? `<div class="subs">${sub}</div>` : ''}${st.started ? meter(st.pct) : ''}</article>`;
+}
+function catPage(id) {
+  const c = liveCats().find(x => x.id === id);
+  if (!c) { app.innerHTML = `<div class="empty">لم أجد هذا القسم. <a href="#/">العودة إلى الرئيسية</a></div>`; return; }
+  const st = catStats(id);
+  app.innerHTML = `<section class="top" data-c="${id}"><a class="back" href="#/">${GO}الأبواب</a><div class="tx"><h1>${esc(c.title)}</h1>
+      <p>${howMany(id)}، ${lessonsN(st.count)}، ${fmtHours(st.total)}</p>${st.started ? `<p>أتممت ${n(st.done)}، ${pctTxt(st.pct)}</p>` : ''}</div>${door(st.pct)}</section>
+    <div class="books">${inCat(id).map(book).join('')}</div>
+    <div class="head"><h2>أبواب أخرى</h2></div><div class="more">${liveCats().filter(x => x.id !== id).map(x => `<a data-c="${x.id}" href="#/c/${x.id}">${esc(x.title)}</a>`).join('')}</div>`;
+}
+
+/* ---------------- صفحة الكتاب ---------------- */
+let MARK = null;               // معرّف الكتاب الذي فُعّل فيه وضع التعليم
+function tile(v, s) {
+  const x = CAT.videos[v], f = frac(v), m = Math.round(dur(v) / 60);
+  return `<button class="tl ${f >= 1 ? 'done' : ''} ${x.x ? 'wide' : ''}" data-l="${v}" data-play="${v}" data-s="${s.id}" aria-label="${esc(x.t)}${f >= 1 ? '، أتممته' : ''}">
+    <b>${x.n}</b>${x.x ? `<span>${esc(x.x)}</span>` : ''}<small>${isNew(v) ? 'جديد' : f > 0 && f < 1 ? `بقي ${n(Math.max(1, Math.round(m * (1 - f))))} د` : m ? `${n(m)} د` : ''}</small>${f >= 1 ? OK : ''}<i class="p" style="width:${f < 1 ? f * 100 : 0}%"></i></button>`;
+}
+function chapter(s, x, k) {
+  const q = seriesStats({ videos: x.v }), caps = x.v.filter(v => CAT.videos[v].x).length, rows = caps > x.v.length / 2;
+  const long = x.v.some(v => CAT.videos[v].n.length > 3);
+  return `<section class="chap ${q.pct >= 1 ? 'full' : ''}" id="k${k}"><header><h3>${esc((x.t || s.title).replace(/^الجامع: /, ''))}</h3><small>${q.pct >= 1 ? 'أتممته' : q.started ? `${n(q.done)} من ${n(q.count)}` : lessonsN(q.count)}</small>
+      <button class="tick" data-complete="${s.id}" data-k="${k}" aria-pressed="${q.pct >= 1}" aria-label="${q.pct >= 1 ? 'إلغاء إتمام' : 'أتممت كل دروس'} ${esc(x.t || s.title)}"><span>${OK}</span></button></header>
+    ${rows ? `<ol class="list">${x.v.map(v => row(v, s)).join('')}</ol>` : `<div class="tiles ${long ? 'long' : ''}">${x.v.map(v => tile(v, s)).join('')}</div>`}</section>`;
+}
+function seriesPage(id, at) {
   const s = BY_ID[id];
   if (!s) { app.innerHTML = `<div class="empty">لم أجد هذه السلسلة. <a href="#/">العودة إلى الرئيسية</a></div>`; return; }
-  const st = seriesStats(s), playingHere = S.last && S.last.s === id && frac(S.last.v) < 1 ? S.last.v : null;
-  const nextV = playingHere || s.videos.find(v => frac(v) < 1) || s.videos[0];
-  if (OPEN.id !== id) OPEN = { id, set: new Set([Math.max(0, s.secs.findIndex(x => x.v.includes(nextV)))]) };
-  let i = 0;
-  const srcs = [...new Set(s.videos.map(v => CAT.videos[v].c).filter(Boolean))];
-  app.innerHTML = `<a class="crumb" href="#browse">كل السلاسل</a>
-  <section class="s-head" style="--c:var(--c-${s.cat})"><div>
-    <h1>${esc(s.title)}</h1>
-    <p>${s.note ? esc(s.note) + '<br>' : ''}${lessonsN(st.count)}${st.total ? ' · ' + fmtHours(st.total) : ''}${st.started ? ` · أتممت ${n(st.done)}${st.watched ? ` واستمعت إلى ${fmtHours(st.watched)}` : ''}` : ''}</p>
-    <div class="acts"><button class="btn" data-play="${nextV}" data-s="${s.id}">${st.pct >= 1 ? 'أعد من البداية' : st.started ? 'تابع السلسلة' : 'ابدأ السلسلة'}</button>
-      <button class="btn ghost" data-complete="${esc(s.id)}">${st.pct >= 1 ? 'إلغاء الإتمام' : 'أتممتها كلها'}</button></div>
-  </div>${dial(st.pct, 'من السلسلة')}</section>
-  ${s.secs.length ? s.secs.map((x, k) => {
-    const q = seriesStats({ videos: x.v }), rows = x.v.map(v => row(v, s, ++i)).join('');
-    return `<details class="chap ${q.pct >= 1 ? 'full' : ''}" data-k="${k}" ${OPEN.set.has(k) ? 'open' : ''}><summary><b>${esc(x.t)}</b><div class="bar"><i style="width:${q.pct * 100}%"></i></div>
-      <small>${q.pct >= 1 ? 'مكتمل' : q.started ? `${n(q.done)} من ${n(q.count)}` : lessonsN(q.count)}</small><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5 5 5-5 1.400 1.400L12 16.800 5.600 10.400z"/></svg></summary>
-      <ol class="list">${rows}</ol><div class="chap-act"><button class="link" data-complete="${esc(s.id)}" data-k="${k}">${q.pct >= 1 ? 'إلغاء إتمام الباب' : 'أتممت هذا الباب'}</button></div></details>`;
-  }).join('') : `<ol class="list box">${s.videos.map(v => row(v, s, ++i)).join('')}</ol>`}
-  <p class="src">المصدر: ${s.official ? `<a href="https://www.youtube.com/channel/${CAT.channel}" target="_blank" rel="noopener">قناة درر دروس الشيخ صالح المرعشي</a>` : ''}${s.official && srcs.length ? '، ' : ''}${srcs.map(esc).join('، ')}</p>`;
-  app.querySelectorAll('.chap').forEach(d => d.addEventListener('toggle', () => { d.open ? OPEN.set.add(+d.dataset.k) : OPEN.set.delete(+d.dataset.k); }));
-  markPlaying();
+  const st = seriesStats(s), here = S.last && S.last.s === id && frac(S.last.v) < 1 ? S.last.v : null;
+  const nextV = here || s.videos.find(v => frac(v) < 1) || s.videos[0], d = divs(s), big = s.secs.some(x => x.g);
+  const srcs = [...new Set(s.videos.map(v => CAT.videos[v].c).filter(Boolean))], tiles = s.secs.some(x => x.v.filter(v => CAT.videos[v].x).length <= x.v.length / 2);
+  if (MARK !== id) MARK = null;
+  app.innerHTML = `<section class="top" data-c="${s.cat}"><a class="back" href="#/c/${s.cat}">${GO}${esc(catTitle(s.cat))}</a><div class="tx"><h1>${esc(s.title)}</h1>
+      <p>${lessonsN(st.count)}، ${fmtHours(st.total)}${st.started ? `، أتممت ${n(st.done)}` : ''}</p>${st.started ? meter(st.pct) : ''}</div>
+    <button class="cta" data-play="${nextV}" data-s="${s.id}"><span class="go">${PLAY}</span><span class="tx"><small>${st.pct >= 1 ? 'أعد من البداية' : st.started ? 'أكمل من هنا' : 'ابدأ بأول درس'}</small><b>${esc(CAT.videos[nextV].t)}</b></span></button></section>
+  <div class="bookpage" data-c="${s.cat}">
+  ${d.length > 1 ? `<nav class="jump" aria-label="أقسام الكتاب">${d.map((x, i) => { const q = seriesStats({ videos: x.v }); return `<button data-g="${i}" class="${q.pct >= 1 ? 'full' : ''}">${esc(x.t.replace(/^(الجامع: |سورة )/, ''))}</button>`; }).join('')}</nav>` : ''}
+  <div class="markbar">${tiles ? `<button class="sw" id="markBtn" aria-pressed="${MARK === id}"><i></i>علّم ما سمعته سابقًا</button>` : ''}<button class="link" data-complete="${s.id}">${st.pct >= 1 ? 'إلغاء إتمام الكتاب' : 'أتممته كله'}</button></div>
+  <p class="hint" ${MARK === id ? '' : 'hidden'}>المس الدروس التي سمعتها لتعليمها، ثم أغلق هذا الخيار لتعود إلى التشغيل.</p>
+  ${d.map((x, i) => `<section class="grp" id="g${i}">${big ? `<h2>${esc(x.t)} <small>${lessonsN(x.v.length)}</small></h2>` : ''}<div class="chaps ${s.secs.length === 1 ? 'one' : ''}">${x.k.map(k => chapter(s, s.secs[k], k)).join('')}</div></section>`).join('')}
+  <p class="src">${s.note ? esc(s.note) + '.<br>' : ''}المصدر: ${s.official ? `<a href="https://www.youtube.com/channel/${CAT.channel}" target="_blank" rel="noopener">قناة درر دروس الشيخ صالح المرعشي</a>` : ''}${s.official && srcs.length ? '، ' : ''}${srcs.map(esc).join('، ')}</p></div>`;
+  app.classList.toggle('marking', MARK === id);
+  const mb = $('#markBtn');
+  if (mb) mb.onclick = () => { MARK = MARK ? null : id; mb.setAttribute('aria-pressed', !!MARK); $('.hint').hidden = !MARK; app.classList.toggle('marking', !!MARK); };
+  app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => $('#g' + b.dataset.g).scrollIntoView({ behavior: 'instant' }));
+  markPlaying(); spy();
+  return at;
 }
+/* يبرز القسم الذي أمامك في شريط الأقسام */
+function spy() {
+  const nav = $('.jump'); if (!nav) return;
+  let on = 0; app.querySelectorAll('.grp').forEach((g, i) => { if (g.getBoundingClientRect().top < nav.getBoundingClientRect().bottom + 40) on = i; });
+  const b = nav.children[on]; if (b.classList.contains('on')) return;
+  [...nav.children].forEach(x => x.classList.toggle('on', x === b));
+  const r = b.getBoundingClientRect(), w = nav.getBoundingClientRect();
+  nav.scrollBy({ left: r.left + r.width / 2 - w.left - w.width / 2, behavior: 'instant' });
+}
+let spyT = 0;
+window.addEventListener('scroll', () => { if (!spyT) spyT = requestAnimationFrame(() => { spyT = 0; spy(); }); }, { passive: true });
+
 function ytUrl(v, t) {
   if (t == null) { const p = S.p[v]; t = p && !p.done && p.t > 5 ? p.t - 3 : 0; }
   return `https://www.youtube.com/watch?v=${encodeURIComponent(v)}${t > 5 ? '&t=' + Math.floor(t) + 's' : ''}`;
 }
-const YTI = '<svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#d31919"/><path d="M11 6v8l7-4z" fill="#fff"/></svg>';
-function row(v, s, idx) {
+/* صف درس بعنوانه. full: خارج صفحة كتابه، فيُذكر عنوانه الكامل وكتابه */
+function row(v, s, full) {
   const x = CAT.videos[v], f = frac(v), p = S.p[v], sub = [];
   if (isNew(v)) sub.push('<span class="new">جديد</span>');
-  if (idx == null) sub.push(esc(s.title));
+  if (full) sub.push(esc(s.title));
   if (dur(v)) sub.push(fmtDur(dur(v)));
   if (p && !p.done && p.t > 5) sub.push(`توقّفت عند ${fmtDur(p.t)}`);
-  return `<li class="ls ${f >= 1 ? 'done' : ''}" data-play="${v}" data-s="${s.id}"><span class="no">${idx == null ? '' : n(idx)}</span>
-    <button class="t"><b>${esc(x.t)}</b><small>${sub.join(' · ')}</small></button>
-    <a class="yt" data-yt href="${ytUrl(v)}" target="_blank" rel="noopener" aria-label="افتح في يوتيوب">${YTI}</a>
-    <button class="tick" data-tick="${v}" aria-pressed="${f >= 1}" aria-label="أتممت هذا الدرس"><span><svg viewBox="0 0 24 24"><path d="M9 16.200l-3.500-3.500L4 14.200l5 5 11-11-1.500-1.400z"/></svg></span></button>
-    ${f > 0 && f < 1 ? `<span class="p"><i style="width:${f * 100}%"></i></span>` : ''}</li>`;
+  return `<li class="ls ${f >= 1 ? 'done' : ''}" data-c="${s.cat}" data-l="${v}" data-play="${v}" data-s="${s.id}"><span class="no">${full ? PLAY : x.n}</span>
+    <button class="t"><b>${esc(full ? x.t : x.x || x.t)}</b><small>${sub.join('، ')}</small></button>
+    <button class="tick" data-tick="${v}" aria-pressed="${f >= 1}" aria-label="أتممت هذا الدرس"><span>${OK}</span></button><i class="p" style="width:${f < 1 ? f * 100 : 0}%"></i></li>`;
 }
 
-/* ---------------- الجديد والبحث ---------------- */
+/* ---------------- الجديد والبحث والإنجاز ---------------- */
 function recentList() {
   const l = (CAT.latest || []).filter(v => SERIES_OF[v]), seen = new Set(l);
   return l.concat(Object.keys(CAT.videos).filter(v => !seen.has(v) && isNew(v) && SERIES_OF[v]).sort((a, b) => S.seen[b] - S.seen[a]));
 }
 function newPage() {
-  app.innerHTML = `<div class="head"><h2>أحدث الدروس</h2><span class="muted">آخر تحديث: ${updatedTxt()}</span></div>
-    <ol class="list box">${recentList().map(v => row(v, SERIES_OF[v])).join('')}</ol>`;
+  app.innerHTML = `<div class="head first"><h1>أحدث الدروس</h1><p>آخر تحديث: ${updatedTxt()}</p></div>
+    <ol class="list box">${recentList().map(v => row(v, SERIES_OF[v], true)).join('')}</ol>`;
   markPlaying();
 }
 function updateNewBadge() {
@@ -359,44 +372,64 @@ function updateNewBadge() {
 const LAT = t => t.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 function searchPage(q) {
   const words = LAT(normAr(q.trim())).split(/\s+/).filter(Boolean);
-  if (!words.length) { location.hash = '#/'; return; }
+  if (!words.length) {
+    app.innerHTML = `<p class="muted">اكتب اسم كتاب أو باب أو سورة، أو جرّب:</p><div class="more">${['كتاب النكاح', 'سورة النساء', 'صفة الصلاة', 'الحج', 'الأدب', 'ابن عثيمين'].map(x => `<a href="#/q/${encodeURIComponent(x)}">${x}</a>`).join('')}</div>`;
+    return;
+  }
   const hit = t => { const x = LAT(normAr(t)); return words.every(w => x.includes(w)); };
-  const ss = CAT.series.filter(s => hit(s.title)), ls = [];
-  for (const s of CAT.series) for (const v of s.videos) if (hit(CAT.videos[v].t) || (!ss.includes(s) && hit(s.title + ' ' + CAT.videos[v].t))) ls.push(v);
-  app.innerHTML = `<div class="head"><h2>نتائج «${esc(q)}»</h2><span class="muted">${lessonsN(ls.length)}</span></div>
-    ${ss.length ? `<div class="row">${ss.map(book).join('')}</div>` : ''}
-    ${ls.length ? `<ol class="list box">${ls.slice(0, 200).map(v => row(v, SERIES_OF[v])).join('')}</ol>` : ''}
-    ${!ss.length && !ls.length ? '<div class="empty">لا نتائج. جرّب كلمة أخرى، مثل اسم الكتاب أو السورة.</div>' : ''}`;
+  const ss = CAT.series.filter(s => hit(s.title)), ch = [], ls = [];
+  for (const s of CAT.series) {
+    s.secs.forEach((x, k) => { if (x.t && hit(x.t)) ch.push([s, x, k]); });
+    for (const v of s.videos) if (hit(CAT.videos[v].t) || (!ss.includes(s) && hit(s.title + ' ' + CAT.videos[v].t))) ls.push(v);
+  }
+  app.innerHTML = `${ss.length ? `<div class="books">${ss.map(book).join('')}</div>` : ''}
+    ${ch.length ? `<div class="head"><h2>أبواب</h2></div><ul class="week">${ch.slice(0, 20).map(([s, x, k]) => `<li data-c="${s.cat}"><a href="#/s/${s.id}/k${k}"><span class="tx"><b>${esc(x.t)}</b><small>${esc(s.title)}، ${lessonsN(x.v.length)}</small></span>${GO}</a></li>`).join('')}</ul>` : ''}
+    ${ls.length ? `<div class="head"><h2>دروس</h2><p>${lessonsN(ls.length)}</p></div><ol class="list box">${ls.slice(0, 200).map(v => row(v, SERIES_OF[v], true)).join('')}</ol>` : ''}
+    ${!ss.length && !ch.length && !ls.length ? '<div class="empty">لا نتائج. جرّب كلمة أخرى، مثل اسم الكتاب أو السورة.</div>' : ''}`;
   markPlaying();
 }
 let qT = 0;
 $('#q').addEventListener('input', e => {
   clearTimeout(qT); const v = e.target.value;
-  qT = setTimeout(() => { location.hash = v.trim() ? '#/q/' + encodeURIComponent(v) : '#/'; }, 250);
+  qT = setTimeout(() => { history.replaceState(null, '', '#/q/' + encodeURIComponent(v)); route(); }, 250);
 });
+$('#qForm').addEventListener('submit', e => { e.preventDefault(); $('#q').blur(); });
+function mePage() {
+  const all = seriesStats({ videos: CAT.series.flatMap(s => s.videos) });
+  const active = CAT.series.filter(s => { const p = seriesStats(s); return p.started && p.pct < 1; });
+  const seen = s => s.videos.reduce((m, v) => Math.max(m, (S.p[v] && S.p[v].at) || 0), 0);
+  app.innerHTML = `<div class="head first"><h1>إنجازي</h1></div>
+  <section class="board">${dial(all.count ? all.done / all.count : 0, 'من كل الدروس')}
+    <p>${all.watched > 30 ? `أتممت ${all.done === 1 ? 'درسًا واحدًا' : all.done === 2 ? 'درسين' : lessonsN(all.done)}، واستمعت إلى ${fmtHours(all.watched)}.` : 'لم تبدأ بعد. شغّل أي درس وسيُسجَّل تقدّمك هنا تلقائيًا.'}</p>
+    <ul class="cats">${liveCats().map(c => { const x = catStats(c.id); return `<li data-c="${c.id}"><a href="#/c/${c.id}"><span><b>${esc(c.title)}</b><small>${n(x.done)} من ${n(x.count)}</small></span>${meter(x.pct)}</a></li>`; }).join('')}</ul></section>
+  ${active.length ? `<div class="head"><h2>ما بدأته</h2></div><div class="books">${active.sort((a, b) => seen(b) - seen(a)).map(book).join('')}</div>` : ''}`;
+}
 
 /* ---------------- التوجيه ---------------- */
 function route() {
   if (!CAT) return;
-  const h = decodeURIComponent(location.hash.slice(1));
-  if (h.startsWith('/s/')) seriesPage(h.slice(3));
-  else if (h.startsWith('/q/')) { const q = h.slice(3); if ($('#q').value !== q) $('#q').value = q; searchPage(q); }
-  else if (h === '/new') newPage();
-  else if (h === 'browse') { home(); $('#browse')?.scrollIntoView(); return; }
-  else { home(); }
-  if (!h.startsWith('/q/')) $('#q').value = '';
-  document.querySelectorAll('.nav-new').forEach(a => a.classList.toggle('on', h === '/new'));
+  let h = location.hash.slice(1); try { h = decodeURIComponent(h); } catch (e) {}
+  const m = h.match(/^\/(c|s)\/([\w-]+)(?:\/(k?)(\d+))?$/), q = h.match(/^\/q(?:\/(.*))?$/), page = q ? 'q' : h === '/new' ? 'new' : h === '/me' ? 'me' : 'home';
+  if (!m || m[1] !== 's') { MARK = null; app.classList.remove('marking'); }
+  $('#searchBar').hidden = page !== 'q'; $('#mePanel').hidden = page !== 'me';
+  if (m) m[1] === 'c' ? catPage(m[2]) : seriesPage(m[2]);
+  else if (q) { const t = q[1] || ''; if ($('#q').value.trim() !== t.trim()) $('#q').value = t; searchPage(t); }
+  else ({ new: newPage, me: mePage, home })[page]();
+  document.querySelectorAll('.tabs [data-tab]').forEach(a => a.dataset.tab === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   updateNewBadge();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  const to = m && m[4] && document.getElementById((m[3] || 'g') + m[4]);
+  to ? to.scrollIntoView({ behavior: 'instant' }) : window.scrollTo({ top: 0, behavior: 'instant' });
 }
 window.addEventListener('hashchange', route);
+// في آيفون لا تظهر لوحة المفاتيح إلا إن كان التركيز داخل اللمسة نفسها
+$('[data-tab=q]').addEventListener('click', () => { $('#searchBar').hidden = false; $('#q').focus(); });
 /* ---------------- النقرات ---------------- */
 app.addEventListener('click', e => {
   const comp = e.target.closest('[data-complete]');
   if (comp) {
     e.preventDefault(); e.stopPropagation();
     const s = BY_ID[comp.dataset.complete]; if (!s) return;
-    const sec = comp.dataset.k ? s.secs[+comp.dataset.k] : null, vids = sec ? sec.v : s.videos, name = sec ? sec.t : s.title;
+    const sec = comp.dataset.k ? s.secs[+comp.dataset.k] : null, vids = sec ? sec.v : s.videos, name = (sec && sec.t) || s.title;
     const allDone = vids.every(v => frac(v) >= 1);
     if (allDone && !confirm(`إلغاء إتمام «${name}» وإرجاع كل دروسه غير مكتملة؟`)) return;
     const before = {}; vids.forEach(v => before[v] = S.p[v] ? Object.assign({}, S.p[v]) : null);
@@ -412,13 +445,6 @@ app.addEventListener('click', e => {
     });
     return;
   }
-  const yt = e.target.closest('[data-yt]');
-  if (yt) {                         // يفتح يوتيوب مباشرة (الرابط نفسه) دون تشغيل المشغّل داخل الموقع
-    e.stopPropagation();
-    const li = yt.closest('[data-play]');
-    if (li) { S.last = { v: li.dataset.play, s: li.dataset.s || (SERIES_OF[li.dataset.play] || {}).id }; S.lastAt = Date.now(); save(true); }
-    return;
-  }
   const tick = e.target.closest('[data-tick]');
   if (tick) {
     e.preventDefault(); e.stopPropagation();
@@ -428,6 +454,11 @@ app.addEventListener('click', e => {
     return;
   }
   const pl = e.target.closest('[data-play]');
+  if (pl && MARK && pl.classList.contains('tl')) {
+    const v = pl.dataset.play, p = S.p[v] || (S.p[v] = { t: 0 });
+    p.done = !p.done; if (!p.done) p.t = 0; p.at = Date.now(); save(); refresh();
+    return;
+  }
   if (pl) { e.preventDefault(); play(pl.dataset.play, pl.dataset.s || (SERIES_OF[pl.dataset.play] || {}).id); }
 });
 function refresh() {
@@ -448,8 +479,8 @@ function loadYT() {
 async function play(v, sid) {
   const s = BY_ID[sid] || SERIES_OF[v];
   cur = { v, s: s ? s.id : null, started: Date.now() };
-  const dock = $('#playerDock'); if (dock.hidden) dock.classList.remove('min'); dock.hidden = false;
-  $('#pTitle').textContent = cleanTitle(CAT.videos[v]?.t || '');
+  const dock = $('#playerDock'); if (dock.hidden) dock.classList.remove('min'); dock.hidden = false; document.body.classList.add('playing-on');
+  $('#pTitle').textContent = CAT.videos[v]?.t || '';
   $('#pSeries').textContent = s ? s.title : '';
   const p = S.p[v];
   const start = p && !p.done && p.t > 5 ? Math.floor(p.t - 3) : 0;
@@ -502,12 +533,12 @@ function neighbor(dir) {
 function liveUpdate() {
   // تحديث شريط الدرس الحالي دون إعادة رسم الصفحة
   if (!cur) return;
-  document.querySelectorAll(`.ls[data-play="${cur.v}"] .p i`).forEach(i => i.style.width = frac(cur.v) * 100 + '%');
+  document.querySelectorAll(`[data-l="${cur.v}"] .p`).forEach(i => i.style.width = frac(cur.v) * 100 + '%');
 }
 function refreshSoft() { updateDoneBtn(); refresh(); }
 function markPlaying() {
-  document.querySelectorAll('.ls.playing').forEach(x => x.classList.remove('playing'));
-  if (cur) document.querySelectorAll(`.ls[data-play="${cur.v}"]`).forEach(x => x.classList.add('playing'));
+  document.querySelectorAll('.playing').forEach(x => x.classList.remove('playing'));
+  if (cur) document.querySelectorAll(`[data-l="${cur.v}"]`).forEach(x => x.classList.add('playing'));
 }
 function updateDoneBtn() {
   if (!cur) return;
@@ -521,7 +552,7 @@ $('#pDone').onclick = () => {
 $('#pNext').onclick = () => { const v = neighbor(1); if (v) play(v, cur.s); };
 $('#pPrev').onclick = () => { const v = neighbor(-1); if (v) play(v, cur.s); };
 $('#pMin').onclick = () => $('#playerDock').classList.toggle('min');
-$('#pClose').onclick = () => { track(true); save(true); try { YTP && YTP.pauseVideo(); } catch (e) {} $('#playerDock').hidden = true; clearInterval(tick); };
+$('#pClose').onclick = () => { track(true); save(true); try { YTP && YTP.pauseVideo(); } catch (e) {} $('#playerDock').hidden = true; document.body.classList.remove('playing-on'); clearInterval(tick); };
 // خيار ثانوي: متابعة الدرس في يوتيوب (أو تطبيقه) من نفس الدقيقة
 $('#pYT').onclick = () => {
   if (!cur) return;
@@ -555,7 +586,7 @@ $('#importFile').onchange = async e => {
       if (!mine || (x.done && !mine.done) || ((x.t || 0) > (mine.t || 0) && !mine.done)) { S.p[v] = x; c++; }
     }
     if (j.name && !S.name) { S.name = String(j.name).slice(0, 40); renderProfile(); }
-    save(true); dlg.close(); refresh(); toast(`استُورد التقدّم (${n(c)} درسًا)`);
+    save(true); refresh(); toast(`استُورد التقدّم (${n(c)} درسًا)`);
   } catch (err) { toast('تعذّرت قراءة الملف'); }
   e.target.value = '';
 };
@@ -563,10 +594,10 @@ $('#resetBtn').onclick = () => {
   if (!confirm('سيُمسح كل تقدّمك في هذا المتصفّح. هل أنت متأكد؟')) return;
   const now = Date.now();
   for (const v in S.p) S.p[v] = { t: 0, done: false, at: now };
-  S.last = null; S.lastAt = now; save(true); dlg.close(); refresh();
+  S.last = null; S.lastAt = now; save(true); refresh();
 };
 /* ---------------- التشغيل ---------------- */
-const APP_V = '3';
+const APP_V = '4';
 async function checkVersion() {
   try {
     const v = (await (await fetch('version.txt', { cache: 'no-store' })).text()).trim();

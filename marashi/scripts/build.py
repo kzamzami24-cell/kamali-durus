@@ -182,6 +182,39 @@ def classify(t):
     return 'new', '', None, clean, None
 
 
+# أقسام الكتب الكبيرة: (القسم، أول باب فيه). كل باب يتبع آخر قسم بدأ قبله، فالباب الجديد يأخذ مكانه وحده.
+GROUPS = {
+    'bukhari': [('الوحي والإيمان والعلم', 'المقدمة'), ('العبادات', 'كتاب الطهارة'), ('المعاملات', 'كتاب البيوع'), ('الجهاد والأنبياء والمناقب', 'كتاب الجهاد والسير'),
+                ('المغازي', 'كتاب السير والمغازي'), ('التفسير وفضائل القرآن', 'كتاب التفسير'), ('النكاح والطلاق', 'كتاب النكاح'), ('الأطعمة والطب واللباس', 'كتاب الأطعمة'),
+                ('الآداب والرقائق', 'كتاب الأدب'), ('الأيمان والحدود', 'كتاب الأيمان والنذور'), ('الفتن والأحكام والاعتصام', 'كتاب التعبير')],
+    'manar': [('العبادات', 'كتاب الطهارة'), ('المعاملات', 'كتاب البيع'), ('الأسرة', 'كتاب النكاح'), ('الجنايات والحدود', 'كتاب الجنايات'), ('الأطعمة والأيمان', 'كتاب الأطعمة'), ('القضاء', 'كتاب القضاء')],
+    'tashil': [('المقدمة', 'المقدمة'), ('الطهارة', 'كتاب الطهارة'), ('الصلاة', 'كتاب الصلاة'), ('الجنائز', 'كتاب الجنائز'), ('الزكاة', 'كتاب الزكاة'), ('الصيام', 'كتاب الصيام')],
+    'bulugh': [('الأحكام', 'كتاب الطلاق'), ('كتاب الجامع', 'الجامع: باب الأدب')],
+}
+
+
+def short(t, sec, i):
+    """(الرقم الظاهر على مربع الدرس، ما في العنوان زيادةً على اسم الباب ورقمه)"""
+    m = re.match(r'سورة .+?: (?:الآيات |الآية |من الآية )(\S+)(.*)$', t)
+    if m: return m.group(1) + (' إلى آخرها' if 'آخرها' in m.group(2) else ''), ''
+    num, rest = None, t
+    m = re.search(r'\(([٠-٩]+)\)', rest) or re.search(r'(?:١٤٣٥هـ: )?(?:المجلس|: الدرس) ([٠-٩]+)', rest)
+    if m: num, rest = m.group(1), rest.replace(m.group(0), '', 1)
+    else:
+        o = ordinal(norm(t))
+        if o:
+            num = ar(o); rest = re.sub(r':? ?الدرس ال\S+(?: عشر\b| والعشرون)?', '', rest)
+    for h in (sec, sec.replace('كتاب البيع', 'كتاب البيوع'), sec.split(': ')[-1], sec.replace('فضائل', 'مناقب'), sec.replace('الأدب', 'الآداب')):
+        if h and rest.startswith(h): rest = rest[len(h):]; break
+    rest = re.sub(r'\s+', ' ', rest).strip(' :،')
+    if rest in ('مقدمة', 'شرح منار السبيل', sec.split(': ')[-1], sec.split(': ')[-1].replace('كتاب', 'باب'), 'باب الآداب'): rest = ''
+    if rest == '(بلا رقم)': return '–', 'بلا رقم'
+    if re.fullmatch(r'\([^()]*\)', rest): rest = rest[1:-1]
+    if sec.startswith('سورة'):     # بين نطاقات الآيات لا يصح رقم مجرد
+        return ('مراجعة', rest.replace('مراجعة ', '')) if 'مراجعة' in rest else ('الدرس ' + (num or ar(i)), rest)
+    return num or ar(i), rest
+
+
 def main():
     src, raw, fixed = load('data', 'sources.json'), load('data', 'raw.json'), load('data', 'titles.json')
     excl, assign = src['exclude'], src['assign']
@@ -223,7 +256,7 @@ def main():
                 label, no = strip_name(x['t']), 0
             add(cfg['series'], sec, no, x['v'], label, x['d'], cfg['channel'])
     for x in src['videos']:
-        add(x['s'], x.get('sec', ''), number(norm(x['t'])) if x['s'] == 'bulugh' else 0, x['v'], x['t'], x['d'], x['ch'])
+        add(x['s'], x.get('sec', ''), number(norm(x['t'])) if x['s'] == 'bulugh' else x.get('no', 0), x['v'], x['t'], x['d'], x['ch'])
 
     out = []
     for sid in list(SERIES):
@@ -244,9 +277,17 @@ def main():
                 for r in secs[s]:
                     k = r['no'] = r['rank'] or k or 0
             g = sorted(secs[s], key=lambda r: r['no']) if sid in ('bukhari', 'tashil') else sorted(secs[s], key=lambda r: (r['no'], r['seq']))
-            S.append({'t': s, 'v': [r['v'] for r in g]})
+            vs = [r['v'] for r in g]
+            for i, v in enumerate(vs, 1):
+                V[v]['n'], x = short(V[v]['t'], s or title, i)
+                if x: V[v]['x'] = x
+            S.append({'t': s, 'v': vs})
+        starts, cur = {b: a for a, b in GROUPS.get(sid, [])}, None
+        for x in S:
+            cur = starts.get(x['t'], cur)
+            if cur: x['g'] = cur
         vids = [v for s in S for v in s['v']]
-        out.append({'id': sid, 'title': title, 'cat': cat, 'note': note, 'secs': S if len(S) > 1 else [], 'videos': vids,
+        out.append({'id': sid, 'title': title, 'cat': cat, 'note': note, 'secs': S, 'videos': vids,
                     'official': any('c' not in V[v] for v in vids)})
     rank = {k: i for i, (k, _) in enumerate(CATS)}
     out.sort(key=lambda s: (rank[s['cat']], s['id'] == 'new', -len(s['videos'])))
