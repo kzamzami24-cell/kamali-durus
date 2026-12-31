@@ -225,32 +225,30 @@ const setsN = k => k === 1 ? 'سلسلة واحدة' : k === 2 ? 'سلسلتان
 const howMany = c => (c === 'dawra' || c === 'misc' || c === 'tafsir' ? setsN : booksN)(inCat(c).length);
 const meter = p => `<span class="bar"><i style="width:${p * 100}%"></i></span>`;
 
-/* الصفحة الأولى: صفحة عنوان، ثم فهرس العلوم وتحت كل علم كتبه */
+const star = (N, R, r, c, rot = 0) => Array.from({ length: 2 * N }, (_, i) => { const a = rot + i * Math.PI / N, q = i % 2 ? r : R; return `${(c + q * Math.cos(a)).toFixed(1)},${(c + q * Math.sin(a)).toFixed(1)}`; }).join(' ');
+/* وردة الإنجاز: ست عشرة بتلة تمتلئ بقدر ما أتممت، ولا تكتمل إلا بإتمام الجميع */
+function rose(pct) {
+  const k = pct >= 1 ? 16 : pct > 0 ? Math.max(1, Math.min(15, Math.floor(pct * 16))) : 0;
+  return `<svg class="rose" viewBox="0 0 64 64" role="img" aria-label="الإنجاز ${pctTxt(pct)}">${Array.from({ length: 16 }, (_, i) => `<path class="${i < k ? 'f' : ''}" transform="rotate(${i * 22.5} 32 32)" d="M32 3c3.600 5 4.600 8 4.600 11 0 4-2.300 6-4.600 9-2.300-3-4.600-5-4.600-9 0-3 1-6 4.600-11z"/>`).join('')}<polygon points="${star(8, 9.5, 7.3, 32)}"/></svg>`;
+}
+/* الصفحة الأولى: الشيخ في نجمة ثمانية وسط الزخرفة، ثم العلوم الستة */
 function home() {
   const all = seriesStats({ videos: CAT.series.flatMap(s => s.videos) });
   const last = resumeTarget(), at = last && !last.next && S.p[last.v] ? S.p[last.v].t || 0 : 0;
-  const recent = recentList(), nNew = recent.filter(isNew).length, cats = liveCats();
+  const recent = recentList(), nNew = recent.filter(isNew).length, st8 = R => star(8, R, R * .86, 134, Math.PI / 8);
   app.innerHTML = `
-  <section class="hero"><div class="frame">
-    <h1><small>${S.name ? `أهلًا بك يا ${esc(S.name)} في دروس` : 'دروس فضيلة الشيخ'}</small> صالح بن مصلح <span>المرعشي</span></h1>
-    <p class="facts">${lessonsN(all.count)} في ${setsN(CAT.series.length)}، نحو ${n(Math.round(all.total / 3600))} ساعة</p>
-    <img src="assets/sheikh.webp" width="640" height="577" alt="الشيخ صالح بن مصلح المرعشي">
-  </div></section>
+  <section class="hero"><svg class="medal" viewBox="0 0 268 268" role="img" aria-label="الشيخ صالح بن مصلح المرعشي"><defs><clipPath id="k8"><polygon points="${st8(118)}"/></clipPath><linearGradient id="q8" x2="0" y2="1"><stop stop-color="#2a4b86"/><stop offset="1" stop-color="#142a52"/></linearGradient></defs>
+      <polygon points="${st8(132)}" fill="#142a52" stroke="#c5a869" stroke-width="2"/><polygon points="${st8(125)}" fill="none" stroke="#c5a869"/><polygon points="${st8(118)}" fill="url(#q8)" stroke="#c5a869" stroke-width="2"/><g clip-path="url(#k8)"><image href="assets/sheikh.webp" x="14" y="36" width="240" height="216.400"/></g></svg>
+    <div class="nm"><small${S.name ? '' : ' class="wide"'}>${S.name ? `أهلًا بك يا ${esc(S.name)} في دروس الشيخ` : 'دروس فضيلة الشيخ'}</small><h1>صالح بن مصلح المرعشي</h1><p>${lessonsN(all.count)}، ${setsN(CAT.series.length)}، ${n(Math.round(all.total / 3600))} ساعة</p></div></section>
   ${last ? `<button class="cta resume" data-play="${last.v}" data-s="${last.s.id}"><span class="go">${PLAY}</span><span class="tx">
-      <small>${last.next ? 'درسك التالي' : at > 5 ? `أكمل من ${fmtDur(at)}` : 'أكمل درسك'} في ${esc(last.s.title)}</small><b>${esc(CAT.videos[last.v].t)}</b>${meter(frac(last.v))}</span></button>` : ''}
-  <nav class="jump" aria-label="العلوم">${cats.map((c, i) => `<button data-g="${i}">${esc(c.title.split(' ')[0])}</button>`).join('')}</nav>
-  ${cats.map((c, i) => { const st = catStats(c.id); return `<section class="grp" id="g${i}"><h2 class="orn"><a href="#/c/${c.id}">${esc(c.title)}</a></h2>
-    <p class="cnt">${howMany(c.id)}، ${lessonsN(st.count)}${st.started ? `، أتممت ${n(st.done)}` : ''}</p>
-    <ul class="toc box">${inCat(c.id).map(tocRow).join('')}</ul></section>`; }).join('')}
+      <small>${last.next ? 'درسك التالي' : at > 5 ? `أكمل من ${fmtDur(at)}` : 'أكمل درسك'} في ${esc(last.s.title)}</small><b>${esc(CAT.videos[last.v].t)}</b></span></button>`
+    : `<p class="cta resume lead"><span class="tx"><b>اختر علمًا وابدأ</b><small>تمتلئ وردة كل علم بالذهبي كلما أتممت من دروسه.</small></span></p>`}
+  <ul class="fields">${liveCats().map(c => { const st = catStats(c.id), nw = inCat(c.id).flatMap(s => s.videos).filter(isNew).length;
+    return `<li><a href="#/c/${c.id}">${rose(st.pct)}<span class="tx"><b>${esc(c.title).replace(/ (.*)/, '<span> $1</span>')}</b><small>${st.started ? `${n(st.done)} من ${n(st.count)}` : lessonsN(st.count)}</small>${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}</span></a></li>`; }).join('')}</ul>
   ${week()}
   ${recent.length ? `<h2 class="orn">أحدث الدروس</h2><p class="cnt"><a href="#/new">${nNew ? `${n(nNew)} جديد منذ زيارتك` : 'عرض الكل'}</a></p>
     <ol class="list box">${recent.slice(0, 4).map(v => row(v, SERIES_OF[v], true)).join('')}</ol>` : ''}
   <p class="src">يُراجع الموقع قناة الشيخ كل ست ساعات. آخر تحديث: ${updatedTxt()}.</p>`;
-  jumps(); spy();
-}
-function tocRow(s) {
-  const st = seriesStats(s), nw = s.videos.filter(isNew).length;
-  return `<li><a href="#/s/${s.id}"><span class="tx"><b>${esc(s.title)}</b>${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}</span><small>${st.pct >= 1 ? 'أتممته' : st.started ? `${n(st.done)} من ${n(st.count)}` : lessonsN(st.count)}</small>${GO}${st.started ? meter(st.pct) : ''}</a></li>`;
 }
 const jumps = () => app.querySelectorAll('[data-g]').forEach(b => b.onclick = () => $('#g' + b.dataset.g).scrollIntoView({ behavior: 'instant' }));
 const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -271,15 +269,15 @@ const divs = s => {            // أقسام الكتاب الظاهرة: الأ
 function book(s) {
   const st = seriesStats(s), nw = s.videos.filter(isNew).length, d = divs(s), top = d.length > 7 ? 5 : 7;
   const sub = d.length > 1 ? d.slice(0, top).map((x, i) => `<a href="#/s/${s.id}/${i}">${esc(x.t)}</a>`).join('') + (d.length > top ? `<a href="#/s/${s.id}">و${n(d.length - top)} غيرها</a>` : '') : '';
-  return `<article class="bk" data-c="${s.cat}"><a class="bk-a" href="#/s/${s.id}"><span class="tx">${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}<b>${esc(s.title)}</b>
+  return `<article class="bk" data-c="${s.cat}"><a class="bk-a" href="#/s/${s.id}">${rose(st.pct)}<span class="tx">${nw ? `<em class="tag">${n(nw)} جديد</em>` : ''}<b>${esc(s.title)}</b>
     <small>${lessonsN(st.count)}، ${fmtHours(st.total)}${st.started ? `<span class="did">${st.pct >= 1 ? 'أتممته' : `أتممت ${n(st.done)}`}</span>` : ''}</small></span>${GO}</a>
-    ${s.note ? `<p>${esc(s.note)}</p>` : ''}${sub ? `<div class="subs">${sub}</div>` : ''}${st.started ? meter(st.pct) : ''}</article>`;
+    ${s.note ? `<p>${esc(s.note)}</p>` : ''}${sub ? `<div class="subs">${sub}</div>` : ''}</article>`;
 }
 function catPage(id) {
   const c = liveCats().find(x => x.id === id);
   if (!c) { app.innerHTML = `<div class="empty">لم أجد هذا القسم. <a href="#/">العودة إلى الرئيسية</a></div>`; return; }
   const st = catStats(id);
-  app.innerHTML = `<section class="top" data-c="${id}"><a class="back" href="#/">${GO}الفهرس</a><div class="tx"><h1>${esc(c.title)}</h1>
+  app.innerHTML = `<section class="top" data-c="${id}"><a class="back" href="#/">${GO}الرئيسية</a>${rose(st.pct)}<div class="tx"><h1>${esc(c.title)}</h1>
       <p>${howMany(id)}، ${lessonsN(st.count)}، ${fmtHours(st.total)}</p>${st.started ? `<p>أتممت ${n(st.done)}، ${pctTxt(st.pct)}</p>` : ''}</div></section>
     <div class="books">${inCat(id).map(book).join('')}</div>
     <div class="head"><h2>علوم أخرى</h2></div><div class="more">${liveCats().filter(x => x.id !== id).map(x => `<a data-c="${x.id}" href="#/c/${x.id}">${esc(x.title)}</a>`).join('')}</div>`;
@@ -590,7 +588,7 @@ $('#resetBtn').onclick = () => {
   S.last = null; S.lastAt = now; save(true); refresh();
 };
 /* ---------------- التشغيل ---------------- */
-const APP_V = '5';
+const APP_V = '6';
 async function checkVersion() {
   try {
     const v = (await (await fetch('version.txt', { cache: 'no-store' })).text()).trim();
